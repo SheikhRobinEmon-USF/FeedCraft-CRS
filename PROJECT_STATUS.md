@@ -12,6 +12,13 @@ The source archive included specifications for three projects. The original Feed
 | M5 | Rank inspector, historical comparison, genre and activity slices, frozen-pool fictional replay, and downloadable experiment JSON. |
 | M6 | Browser export, Pages and CI workflow definitions, local Docker API setup, accessibility and browser tests, and a disposable concurrent-request benchmark. The static release was smoke-tested at the GitHub Pages base path. The connected GitHub integration returned HTTP 403 when asked to enable Pages. |
 
+## November 30, 2026 release check
+
+- GitHub reported Pages disabled for `main` at `b5f4130`. The Pages home, `/feed/`, `/test/`, and `/lab/simulator/` all returned HTTP 404. The GitHub integration returned HTTP 403 when creating the Pages site, and the shared browser was signed out of GitHub. The repository administrator needs to set **Settings → Pages → Source → GitHub Actions**. [Pages settings](https://github.com/SheikhRobinEmon-USF/FeedCraft-CRS/settings/pages)
+- The [main verification run](https://github.com/SheikhRobinEmon-USF/FeedCraft-CRS/actions/runs/46026215758) passed. The [most recent Pages workflow](https://github.com/SheikhRobinEmon-USF/FeedCraft-CRS/actions/runs/46026215663) skipped deployment while Pages was disabled. The prior failure occurred at `actions/configure-pages` before the build. Manual dispatch is pending Pages activation. [Prior failed run](https://github.com/SheikhRobinEmon-USF/FeedCraft-CRS/actions/runs/46023722082)
+- `make setup` and `make test` passed with Node.js 24 and Python 3.12. The root-path static export passed 12 desktop and mobile Playwright tests using installed Chromium. Four optional local-API cases were skipped for the static-only run.
+- A fresh Chromium context checked the production-base-path export served locally at `/FeedCraft-CRS`. Direct loads and reloads passed for home, feed, and simulator. The test route loaded directly, reset the session, and redirected to the feed, which reloaded successfully. Playback and WebVTT, feedback reranking, rank explanation, parsed experiment JSON, and keyboard navigation at a mobile viewport passed. The smoke observed no failed script, clip, or caption responses or uncaught page errors. [Local demo instructions](README.md#run-the-browser-demo-locally)
+
 ## Recorded verification
 
 - `make data-small train evaluate demo-export` ran the complete pipeline. The archive checksum matched and the split contained 69,997 train, 15,003 validation, and 15,000 test ratings.

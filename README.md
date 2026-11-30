@@ -2,7 +2,12 @@
 
 FeedCraft is a recommendation lab for short clips. Pick a fictional profile, swipe or use arrow keys in the screening room, and react to clips. Refresh to watch the playlist reorder, or freeze the candidate pool and change the exploration slider to compare ranks. The searchable Catalog exposes all clips. The Control Room compares three MovieLens baselines, replays a fictional session against two ranking policies, and shows controlled top-10 checks for the demo catalog.
 
-## Run the browser demo
+## Demo access
+
+- [Private hosted demo](https://feedcraft-recommendation-lab.kinddisc17.chatgpt.site/) requires the site owner’s ChatGPT sign-in.
+- Public GitHub Pages publishing is pending repository Pages configuration. The current [release status](PROJECT_STATUS.md#november-30-2026-release-check) records the blocker and the verified local build.
+
+## Run the browser demo locally
 
 With Node.js 24, npm, Python 3, and Make installed, run:
 
@@ -28,6 +33,7 @@ For browser tests, install Chromium with `cd apps/web && npx playwright install 
 
 ## Research records
 
+- [UI/UX research](docs/UX_RESEARCH.md) summarizes industry patterns, the current UX audit, and redesign priorities.
 - [Evaluation protocol](EVALUATION.md) defines the metrics, candidates, and cutoffs.
 - [Architecture](ARCHITECTURE.md) describes the ranking stages, API boundaries, and data flow.
 - [Data and media sources](DATA_LICENSES.md) documents what the repository distributes.
