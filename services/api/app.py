@@ -160,6 +160,7 @@ class Policy(Strict):
     intensity: int = Field(default=3, ge=1, le=3)
     exclude_seen: bool = False
     candidate_ids: list[str] | None = Field(default=None, max_length=len(ITEMS))
+    creator_cap: int | None = Field(default=None, ge=1, le=20, strict=True)
 
     @field_validator("interests", "hidden")
     @classmethod

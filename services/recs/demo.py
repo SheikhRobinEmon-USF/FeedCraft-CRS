@@ -117,6 +117,8 @@ def rank(events, policy, n=6, model="rules"):
         pending.append({"item_id": item_id, "trace": contributions, "matches": matches, "sources": sources})
     ranked = []
     used = {}
+    creator_counts = {}
+    creator_cap = policy.get("creator_cap")
     while pending and len(ranked) < n:
         options = []
         for row in pending:
@@ -130,6 +132,11 @@ def rank(events, policy, n=6, model="rules"):
         pending = [row for row in pending if row["item_id"] != winner["item_id"]]
         for tag in ITEMS[winner["item_id"]]["genres"]:
             used[tag] = used.get(tag, 0) + 1
+        if creator_cap is not None:
+            creator = ITEMS[winner["item_id"]]["creator_id"]
+            creator_counts[creator] = creator_counts.get(creator, 0) + 1
+            if creator_counts[creator] == creator_cap:
+                pending = [row for row in pending if ITEMS[row["item_id"]]["creator_id"] != creator]
     return {"items": ranked, "model_version": version, "candidate_ids": available,
             "cold_start": not interest and not signals, "removals": removals}
 

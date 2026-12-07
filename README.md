@@ -17,6 +17,8 @@ make demo
 
 Open [localhost:3000](http://127.0.0.1:3000). Installation downloads locked npm dependencies. After the build, the app needs only its static files. The repository includes the recorded aggregate evaluation, 102 silent simulated clips across 10 genres, all with caption tracks, and a browser-local ranker. Preferences and feedback live in the current tab session.
 
+In **For You → Feed tuning**, turn on **Limit to 2 clips per creator** to cap each recommendation queue. The cap is off by default and a constrained pool can return a shorter queue. In **Policy Simulator → Creator Exposure Guardrail**, compare the seeded top-10 queues and export the metrics, rankings, and inputs as experiment JSON. The creators and relevance grades are synthetic. [Creator exposure methodology](EVALUATION.md#seeded-creator-exposure-check)
+
 ## Run the optional API and research pipeline
 
 Install Python 3.12 and [uv](https://docs.astral.sh/uv/), then run:

@@ -17,3 +17,18 @@ Each viewer gets one recommendation list at the cutoff. Candidates include every
 - These metrics reflect an older explicit-rating sample. Filtering and the global cutoff substantially reduce evaluation cohort size. The uncertainty intervals are conditional on the chosen split and weighting. They omit model stability over alternative cutoffs and give no estimate of clip watch time or real engagement.
 
 See the committed [evaluation JSON](apps/web/public/demo/evaluation.json) for both splits, sample sizes, and all model results.
+
+## Seeded creator exposure check
+
+The Policy Simulator ranks the same 102 fictional clips twice with the default ranking weights and the same four seeded events. The guardrail caps the second queue at two clips per creator. The fixture assigns the highest-popularity clips (0.73 and above) to one fictional studio to model a concentration scenario. Other clips are distributed across seven fictional studios. The cap operates across one returned queue.
+
+Each returned slot contributes one exposure. Creator concentration uses the Herfindahl–Hirschman index (HHI), the sum of squared creator shares on a 0–1 scale. For simulated nDCG@10, a clip earns one relevance point per genre it shares with liked or finished seed clips. The ideal ranking comes from the same eligible catalog for both queues. This relevance proxy measures genre alignment in the fixture.
+
+| Metric | Guardrail off | Guardrail on |
+| --- | ---: | ---: |
+| Creator concentration (HHI) | 0.320 | 0.200 |
+| Largest creator share | 50% | 20% |
+| Clips shown | 10 | 10 |
+| Simulated relevance (nDCG@10) | 0.927 | 0.927 |
+
+The seeded comparison had a 0.000 change in simulated nDCG@10. **Export experiment JSON** in the Policy Simulator includes both rank orders, creator exposure counts, relevance grades, and policy inputs.

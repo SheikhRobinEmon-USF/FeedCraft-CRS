@@ -26,7 +26,8 @@ def test_bounded_input_and_model_allowlist(client):
     assert client.post("/api/recommendations", json={}).status_code == 401
     auth = session(client)
     for payload in ({"n": 21}, {"ranking_policy": {"exploration": 1.5}}, {"model_version": "../elsewhere"},
-                    {"profile_id": "other"}, {"ranking_policy": {"hidden": ["unknown"]}}):
+                    {"profile_id": "other"}, {"ranking_policy": {"hidden": ["unknown"]}},
+                    *({"ranking_policy": {"creator_cap": cap}} for cap in (0, 21, 1.5, True, "2"))):
         assert client.post("/api/recommendations", headers=auth, json=payload).status_code == 422
     assert client.post("/api/recommendations", headers=auth, content=b"x" * 17_000).status_code == 413
 
@@ -84,6 +85,25 @@ def test_trace_contributions_and_filters():
     assert {"blue-hour", "deep-listening", "the-ascent", "flour-and-time"}.isdisjoint(result["candidate_ids"])
     for row in result["items"]:
         assert row["score"] == pytest.approx(sum(row["trace"].values()))
+
+
+@pytest.mark.parametrize("model", ["rules", "als"])
+def test_creator_cap_preserves_eligible_pool_and_handles_short_results(client, model):
+    auth = session(client)
+    client.post("/api/interactions", headers=auth,
+                json={"item_id": "blue-hour", "event_type": "like", "event_id": "creator-cap-1"})
+    payload = {"n": 3, "model_version": model}
+    pool = ["blue-hour", "night-shift", "the-ascent"]
+    plain = client.post("/api/recommendations", headers=auth,
+                        json={**payload, "ranking_policy": {"candidate_ids": pool}})
+    guarded = client.post("/api/recommendations", headers=auth,
+                          json={**payload, "ranking_policy": {"candidate_ids": pool, "creator_cap": 1}})
+    assert plain.status_code == guarded.status_code == 200
+    assert plain.json()["candidate_ids"] == guarded.json()["candidate_ids"] == pool
+    assert len(plain.json()["items"]) == 3
+    assert guarded.json()["items"] == plain.json()["items"][:1]
+    if model == "als":
+        assert guarded.json()["model_version"] == "synthetic-als-v1"
 
 
 @pytest.mark.parametrize("model", ["rules", "als"])

@@ -1,5 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+
+const catalog: { title: string; creator_id: string }[] = JSON.parse(
+  readFileSync(new URL("../../../fixtures/catalog.json", import.meta.url), "utf8"),
+);
 
 async function navigate(page: Page, name: string) {
   const menu = page.getByRole("button", { name: "Open navigation" });
@@ -47,9 +53,45 @@ test("lab renders data and exports a reproducible synthetic comparison", async (
   await page.getByRole("button", { name: "Play replay" }).click();
   await expect(page.getByRole("button", { name: "After event 1" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "After event 2" }).click();
+  const creatorCheck = page.getByRole("region", { name: "Creator Exposure Guardrail" });
+  await expect(creatorCheck.getByRole("row", { name: /Creator concentration/ }).getByRole("cell")).toHaveText(["0.320", "0.200"]);
+  await expect(creatorCheck.getByRole("row", { name: /Simulated relevance/ }).getByRole("cell")).toHaveText(["0.927", "0.927"]);
+  await creatorCheck.getByText("See clips and creators").press("Enter");
+  await expect(creatorCheck.getByRole("listitem")).toHaveCount(20);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export experiment JSON" }).click();
-  expect((await download).suggestedFilename()).toBe("feedcraft-experiment.json");
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("feedcraft-experiment.json");
+  const report = JSON.parse(await readFile(await file.path(), "utf8"));
+  expect(report.comparisons).toHaveLength(2);
+  expect(report.creator_exposure.policy.candidate_ids).toHaveLength(catalog.length);
+  expect(report.creator_exposure.concentration_change).toBeLessThan(0);
+  expect(typeof report.creator_exposure.ndcg_change).toBe("number");
+});
+
+test("feed creator cap is optional, persists across reload, and can be disabled", async ({ page }) => {
+  await page.goto("/feed/");
+  await expect(page.getByRole("button", { name: "Refresh for You" })).toBeEnabled();
+  const cap = page.getByRole("checkbox", { name: "Limit to 2 clips per creator" });
+  const titles = page.getByRole("region", { name: "Ranked clips" }).locator(".lineup-copy strong");
+  const baseline = await titles.allTextContents();
+  await expect(cap).not.toBeChecked();
+  await cap.press("Space");
+  await expect(cap).toBeChecked();
+  const guarded = await titles.allTextContents();
+  expect(guarded).toHaveLength(12);
+  expect(guarded).not.toEqual(baseline);
+  const counts = new Map<string, number>();
+  for (const title of guarded) {
+    const creator = catalog.find((clip) => clip.title === title)!.creator_id;
+    counts.set(creator, (counts.get(creator) ?? 0) + 1);
+  }
+  expect(Math.max(...counts.values())).toBeLessThanOrEqual(2);
+  await page.reload();
+  await expect(cap).toBeChecked();
+  await expect(titles).toHaveText(guarded);
+  await cap.uncheck();
+  await expect(titles).toHaveText(baseline);
 });
 
 test("discovery passes automated accessibility checks and fits the viewport", async ({ page }, testInfo) => {
@@ -90,9 +132,12 @@ test("the optional API retries only unaccepted events and preserves progress acr
 
   await page.reload();
   await expect(refresh).toBeEnabled();
+  await page.getByRole("checkbox", { name: "Limit to 2 clips per creator" }).check();
   const refreshed = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/api/recommendations"));
   await refresh.click();
-  expect((await refreshed).ok()).toBe(true);
+  const response = await refreshed;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON().ranking_policy.creator_cap).toBe(2);
   expect(uploads).toEqual(["like", "save", "save"]);
   await navigate(page, "Preferences");
   await page.getByRole("button", { name: "Reset demo" }).click();

@@ -60,6 +60,20 @@
           ],
           "default": null,
           "title": "Candidate Ids"
+        },
+        "creator_cap": {
+          "anyOf": [
+            {
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Creator Cap"
         }
       },
       "title": "Policy",

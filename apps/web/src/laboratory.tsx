@@ -9,6 +9,7 @@ import { init, use as registerCharts } from "echarts/core";
 import { SVGRenderer } from "echarts/renderers";
 import { asset, items, rank, seedEvents, type Policy, type Ranking } from "./rank";
 import { runCatalogChecks } from "./catalog-checks";
+import { runCreatorExposureCheck } from "./creator-exposure";
 import { modelTitles, type Model, type Report } from "./model-summary";
 
 registerCharts([BarChart, AriaComponent, GridComponent, TooltipComponent, SVGRenderer]);
@@ -159,6 +160,38 @@ function CatalogChecks() {
   </section>;
 }
 
+const creatorExposure = runCreatorExposureCheck();
+
+function CreatorExposure() {
+  const { baseline, guarded, policy, top_k, ndcg_change } = creatorExposure;
+  const percent = (value: number) => `${Math.round(value * 100)}%`;
+  const difference = ndcg_change && ndcg_change > 0 ? `+${display(ndcg_change)}` : display(ndcg_change);
+  return <section className="panel settings" aria-labelledby="creator-exposure-title">
+    <h2 id="creator-exposure-title">Creator Exposure Guardrail</h2>
+    <p>The seeded comparison ranks the same {policy.candidate_ids.length} clips from the same session history.
+      Only the guardrail changes, limiting the second queue to {policy.creator_cap} clips per fictional creator.</p>
+    <div className="table-wrap"><table>
+      <caption>Seeded top-{top_k} results</caption>
+      <thead><tr><th scope="col">Metric</th><th scope="col">Guardrail off</th><th scope="col">Guardrail on</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Creator concentration (HHI)</th><td>{display(baseline.concentration)}</td><td>{display(guarded.concentration)}</td></tr>
+        <tr><th scope="row">Largest creator share</th><td>{percent(baseline.top_creator_share)}</td><td>{percent(guarded.top_creator_share)}</td></tr>
+        <tr><th scope="row">Creators shown</th><td>{baseline.exposures.length}</td><td>{guarded.exposures.length}</td></tr>
+        <tr><th scope="row">Clips shown</th><td>{baseline.item_ids.length}</td><td>{guarded.item_ids.length}</td></tr>
+        <tr><th scope="row">Simulated relevance (nDCG@{top_k})</th><td>{display(baseline.ndcg)}</td><td>{display(guarded.ndcg)}</td></tr>
+      </tbody>
+    </table></div>
+    <p>Relevance change with guardrail {difference}. For nDCG, each clip earns one relevance point per genre it shares with liked or finished clips in the seeded session. This is a simulated relevance proxy.</p>
+    <p className="micro">Concentration is the sum of squared creator shares. Each returned slot counts once. Lower values mean exposure is spread more evenly.</p>
+    <details className="genre-details"><summary>See clips and creators</summary>
+      <div className="config-grid">{([["Guardrail off", baseline], ["Guardrail on", guarded]] as const).map(([label, result]) =>
+        <div key={label}><h3>{label}</h3><ol className="trace-list">
+          {result.item_ids.map((id) => <li key={id}>{items[id].title}<span>{items[id].creator_id}</span></li>)}
+        </ol></div>)}</div>
+    </details>
+  </section>;
+}
+
 function Simulator({ policy }: { policy: Policy }) {
   const [step, setStep] = useState(seedEvents.length);
   const [running, setRunning] = useState(false);
@@ -175,7 +208,7 @@ function Simulator({ policy }: { policy: Policy }) {
   const [exploration, setExploration] = useState(0.8);
   const [diversity, setDiversity] = useState(policy.diversity_lambda);
   const events = seedEvents.slice(0, step);
-  const replayPolicy = { ...policy, diversity_lambda: diversity, candidate_ids: null };
+  const replayPolicy = { ...policy, diversity_lambda: diversity, candidate_ids: null, creator_cap: null };
   const low = rank(events, { ...replayPolicy, exploration: 0 }, 4);
   const high = rank(events, { ...replayPolicy, exploration, candidate_ids: low.candidate_ids }, 4);
   const preferred = new Set(events.filter((event) => ["like", "finish"].includes(event.event_type)).flatMap((event) => items[event.item_id].genres));
@@ -187,7 +220,7 @@ function Simulator({ policy }: { policy: Policy }) {
   function exportCard() {
     const blob = new Blob([JSON.stringify({ source: "fictional session replay", top_k: 4, events,
       policies: [{ ...replayPolicy, exploration: 0 }, { ...replayPolicy, exploration, candidate_ids: low.candidate_ids }],
-      comparisons }, null, 2)], { type: "application/json" });
+      comparisons, creator_exposure: creatorExposure }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -221,7 +254,8 @@ function Simulator({ policy }: { policy: Policy }) {
       <dl className="policy-metrics">{Object.entries(labels).map(([key, label]) =>
         <div key={key}><dt>{label}</dt><dd>{Math.round(metrics[key as keyof typeof labels] * 100)}%</dd></div>)}</dl>
     </section>)}</div>
-    <section className="panel settings"><h2>Experiment card</h2><p>Interest match measures overlap with genres from liked or finished clips. Novelty uses preset fictional popularity. Both are simulation assumptions.</p>
+    <CreatorExposure />
+    <section className="panel settings"><h2>Experiment card</h2><p>Interest match measures overlap with genres from liked or finished clips. Novelty uses preset fictional popularity. The export includes both the exploration replay and the seeded creator exposure comparison.</p>
       <button type="button" className="primary" onClick={exportCard}><Download size={16} /> Export experiment JSON</button></section>
   </div>;
 }

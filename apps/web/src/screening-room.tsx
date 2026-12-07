@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, ArrowUpRight, Bookmark, ChevronLeft, ChevronRight, 
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { GenreLabel } from "./genre-guide";
-import { asset, items, type Kind, type Policy, type Ranking } from "./rank";
+import { asset, demoCreatorCap, items, type Kind, type Policy, type Ranking } from "./rank";
 
 export function Cover({ id, priority = false, thumbnail = false }: { id: string; priority?: boolean; thumbnail?: boolean }) {
   const item = items[id];
@@ -162,6 +162,9 @@ export function PolicyControls({ policy, onChange, freeze }: { policy: Policy; o
       <div className="policy-reading"><label htmlFor="feed-exploration">Exploration</label><output htmlFor="feed-exploration">{Math.round(policy.exploration * 100)}%</output></div>
       <input id="feed-exploration" type="range" min="0" max="1" step="0.05" value={policy.exploration} onChange={(event) => onChange({ exploration: Number(event.target.value) })} />
       <div className="scale"><span>Familiar</span><span>Exploratory</span></div>
+      <label className="check"><input type="checkbox" checked={policy.creator_cap != null}
+        onChange={(event) => onChange({ creator_cap: event.target.checked ? demoCreatorCap : null })} /> Limit to {demoCreatorCap} clips per creator</label>
+      {policy.creator_cap != null && <p className="micro">Creator IDs are fictional. The queue can be shorter when too few creators qualify.</p>}
       <label className="check"><input type="checkbox" checked={policy.candidate_ids !== null} onChange={(event) => freeze(event.target.checked)} /> Freeze candidate pool</label>
     </div>
   </section>;

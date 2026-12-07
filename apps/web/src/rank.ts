@@ -12,6 +12,7 @@ export type Event = Signal & { event_id: string };
 export type Policy = {
   exploration: number; diversity_lambda: number; interests: string[]; hidden: string[];
   intensity: number; exclude_seen: boolean; candidate_ids: string[] | null;
+  creator_cap?: number | null;
 };
 export type Row = { item_id: string; score: number; rank: number; matches: string[]; sources: string[]; trace: Record<string, number> };
 export type Ranking = {
@@ -20,6 +21,7 @@ export type Ranking = {
 };
 export const defaults: Policy = { exploration: 0.25, diversity_lambda: 0.22, interests: [], hidden: [],
   intensity: 3, exclude_seen: false, candidate_ids: null };
+export const demoCreatorCap = 2;
 export const seedEvents = seed as Pick<Event, "item_id" | "event_type">[];
 export const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -58,7 +60,7 @@ export function rank(events: Signal[], policy: Policy, n = 6): Ranking {
     }
   }
   const removals: Ranking["removals"] = [];
-  const pending = catalog.flatMap((item) => {
+  let pending = catalog.flatMap((item) => {
     const reason = policy.candidate_ids !== null && !policy.candidate_ids.includes(item.id) ? "outside frozen pool"
       : item.genres.some((tag) => policy.hidden.includes(tag)) ? "hidden genre"
       : item.intensity > policy.intensity ? "intensity cap"
@@ -82,6 +84,7 @@ export function rank(events: Signal[], policy: Policy, n = 6): Ranking {
   const candidate_ids = pending.map((row) => row.item_id);
   const result: Row[] = [];
   const used = new Map<string, number>();
+  const creatorCounts = new Map<string, number>();
   const comparable = (value: number) => Math.round(value * 1e10);
   while (pending.length && result.length < n) {
     const options = pending.map((row, index) => {
@@ -93,7 +96,15 @@ export function rank(events: Signal[], policy: Policy, n = 6): Ranking {
     const { index, ...winner } = options[0];
     pending.splice(index, 1);
     result.push({ ...winner, rank: result.length + 1 });
-    for (const tag of items[winner.item_id].genres) used.set(tag, (used.get(tag) ?? 0) + 1);
+    const item = items[winner.item_id];
+    for (const tag of item.genres) used.set(tag, (used.get(tag) ?? 0) + 1);
+    if (policy.creator_cap != null) {
+      const count = (creatorCounts.get(item.creator_id) ?? 0) + 1;
+      creatorCounts.set(item.creator_id, count);
+      if (count === policy.creator_cap) {
+        pending = pending.filter((row) => items[row.item_id].creator_id !== item.creator_id);
+      }
+    }
   }
   return { items: result, model_version: "catalog-rules-v1", candidate_ids, removals,
     cold_start: !signals.length && !policy.interests.length, request_id: "local-current" };

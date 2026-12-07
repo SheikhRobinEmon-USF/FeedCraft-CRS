@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { runCatalogChecks } from "./catalog-checks";
 import { describe, expect, it } from "vitest";
 import { catalog, defaults, genres, rank, seedEvents } from "./rank";
+import { runCreatorExposureCheck } from "./creator-exposure";
 
 describe("browser ranking", () => {
   it("has a deterministic cold start and additive explanations", () => {
@@ -26,6 +27,36 @@ describe("browser ranking", () => {
     const result = rank(seedEvents, { ...defaults, candidate_ids: originalIds, exclude_seen: true, intensity: 2, hidden: ["Food"] });
     expect(result.candidate_ids).toEqual(["night-shift", "wild-water"]);
     expect(result.removals).toHaveLength(catalog.length - 2);
+  });
+
+  it("keeps legacy order when the cap is off and returns a short queue when the cap binds", () => {
+    const pool = ["blue-hour", "night-shift", "the-ascent"];
+    const policy = { ...defaults, candidate_ids: pool };
+    const baseline = rank([], policy);
+    expect(rank([], { ...policy, creator_cap: null })).toEqual(baseline);
+    const guarded = rank([], { ...policy, creator_cap: 1 });
+    expect(guarded.candidate_ids).toEqual(baseline.candidate_ids);
+    expect(guarded.items).toEqual(baseline.items.slice(0, 1));
+  });
+
+  it("reduces seeded creator concentration and measures relevance at the same cutoff", () => {
+    const report = runCreatorExposureCheck();
+    expect(report).toEqual(runCreatorExposureCheck());
+    expect(report.baseline.item_ids).toHaveLength(report.top_k);
+    expect(report.guarded.item_ids).toHaveLength(report.top_k);
+    expect(new Set(report.guarded.item_ids).size).toBe(report.top_k);
+    expect(report.guarded.exposures.every(({ slots }) => slots <= report.policy.creator_cap)).toBe(true);
+    expect(report.guarded.concentration).toBeLessThan(report.baseline.concentration);
+    expect(report.guarded.top_creator_share).toBeLessThan(report.baseline.top_creator_share);
+    const discountedGain = (grades: number[]) => grades.reduce((sum, grade, index) =>
+      sum + (2 ** grade - 1) / Math.log2(index + 2), 0);
+    const ideal = discountedGain(Object.values(report.relevance_grades).sort((a, b) => b - a).slice(0, report.top_k));
+    expect(ideal).toBeGreaterThan(0);
+    const before = discountedGain(report.baseline.item_ids.map((id) => report.relevance_grades[id])) / ideal;
+    const after = discountedGain(report.guarded.item_ids.map((id) => report.relevance_grades[id])) / ideal;
+    expect(report.baseline.ndcg).toBeCloseTo(before);
+    expect(report.guarded.ndcg).toBeCloseTo(after);
+    expect(report.ndcg_change).toBeCloseTo(after - before);
   });
 
   it("uses the latest vote and bookmark state when replaying existing histories", () => {
