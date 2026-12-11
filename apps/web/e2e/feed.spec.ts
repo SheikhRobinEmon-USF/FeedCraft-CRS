@@ -222,6 +222,46 @@ test("genre guide filters the catalog and opens a playable clip", async ({ page 
   await expect(page).toHaveURL(/\/watch\/blue-hour\/$/);
 });
 
+test("catalog recovers from a filtered search, synonyms, a typo, and an unmatched query", async ({ page }) => {
+  await page.goto("/catalog/");
+  const search = page.getByRole("searchbox", { name: "Search clips" });
+  const genre = page.getByRole("combobox", { name: "Genre", exact: true });
+  const recovery = page.getByRole("region", { name: "No clips match your search" });
+  await genre.selectOption("Food");
+  await search.fill("oasis road");
+  await expect(recovery).toContainText("The Food filter excludes results found in other genres.");
+  await expect(genre).toHaveValue("Food");
+  await recovery.getByRole("button", { name: "Search all genres (1 clip)" }).press("Enter");
+  await expect(search).toHaveValue("oasis road");
+  await expect(genre).toHaveValue("");
+  await expect(page.getByRole("heading", { name: "All clips" })).toBeFocused();
+  await expect(page.getByRole("link", { name: /Oasis Road/ })).toBeVisible();
+
+  await genre.selectOption("Food");
+  await search.fill("space documentary");
+  await recovery.getByRole("button", { name: /Explore related clips across all genres/ }).click();
+  await expect(search).toHaveValue("space documentary");
+  await expect(genre).toHaveValue("");
+  await expect(page.getByRole("heading", { name: "Related clips" })).toBeFocused();
+  await expect(page.getByRole("link", { name: /Dome After Dark/ })).toBeVisible();
+
+  await genre.selectOption("Travel");
+  await search.fill("oasis raod");
+  await recovery.getByRole("button", { name: /Search for “Oasis Road”/ }).click();
+  await expect(genre).toHaveValue("Travel");
+  await expect(page.getByRole("link", { name: /Oasis Road/ })).toBeVisible();
+  await search.fill("oasis road unicorn");
+  await expect(recovery).toContainText("No related clips were found");
+  await expect(recovery.getByRole("button", { name: /Explore related clips/ })).toHaveCount(0);
+  await expect(recovery.getByRole("button", { name: /Search all genres/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(accessibility.violations).toEqual([]);
+  await recovery.getByRole("button", { name: /Browse Travel/ }).click();
+  await expect(search).toHaveValue("");
+  await expect(genre).toHaveValue("Travel");
+});
+
 test("fresh test link restores the cold-start order and still accepts feedback", async ({ page }) => {
   await page.goto("/feed/");
   const refresh = page.getByRole("button", { name: /Refresh for You/ });

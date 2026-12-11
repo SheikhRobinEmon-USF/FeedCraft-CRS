@@ -32,3 +32,9 @@ Each returned slot contributes one exposure. Creator concentration uses the Herf
 | Simulated relevance (nDCG@10) | 0.927 | 0.927 |
 
 The seeded comparison had a 0.000 change in simulated nDCG@10. **Export experiment JSON** in the Policy Simulator includes both rank orders, creator exposure counts, relevance grades, and policy inputs.
+
+## Catalog zero-result recovery
+
+The seeded check covers 20 queries that produce zero exact results with their starting genre. It counts a recovery when an offered search action returns the expected clip from the catalog metadata. Browsing the catalog without the query does not count. The cases cover filter conflicts, vocabulary differences, and one-edit typos. Three additional unmatched queries verify that the catalog offers no unsupported search matches.
+
+The current build recovers **20 of 20** seeded queries against a target of **16 of 20**. Related search requires a match for every distinct query token using the original word or a local synonym. It favors title matches over genre and description matches, with clip ID breaking score ties. The seeded result measures fixture coverage. It does not measure how often viewers choose a recovery action or play a clip in a live session. [Seed queries and expected clips](apps/web/src/catalog-search.test.ts)

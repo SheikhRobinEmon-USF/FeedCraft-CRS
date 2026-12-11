@@ -19,6 +19,8 @@ Open [localhost:3000](http://127.0.0.1:3000). Installation downloads locked npm 
 
 In **For You → Feed tuning**, turn on **Limit to 2 clips per creator** to cap each recommendation queue. The cap is off by default and a constrained pool can return a shorter queue. In **Policy Simulator → Creator Exposure Guardrail**, compare the seeded top-10 queues and export the metrics, rankings, and inputs as experiment JSON. The creators and relevance grades are synthetic. [Creator exposure methodology](EVALUATION.md#seeded-creator-exposure-check)
 
+In **Catalog**, an empty search can suggest a spelling correction, search the same query across all genres, or find related clips using local synonyms. The catalog keeps your search and genre until you choose a recovery action. The demo sends no search queries to an external service. [Recovery evaluation](EVALUATION.md#catalog-zero-result-recovery)
+
 ## Run the optional API and research pipeline
 
 Install Python 3.12 and [uv](https://docs.astral.sh/uv/), then run:
