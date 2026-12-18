@@ -142,7 +142,7 @@ export function SearchScorecard() {
 
     <section className="panel settings" aria-labelledby="scorecard-title">
       <h2 id="scorecard-title">Scorecard</h2>
-      <div className="table-wrap" tabIndex={0} role="region" aria-label="Scorecard metrics table"><table>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Scorecard metrics table"><table className="fit-table">
         <caption>{scorecard.current.answerable_queries} answerable queries have a clip graded {relevantGrade} or higher. {scorecard.current.unmatched_queries} unmatched queries are scored only on what they return.</caption>
         <thead><tr><th scope="col">Metric</th><th scope="col">Current</th><th scope="col">Candidate</th><th scope="col">Change</th></tr></thead>
         <tbody>{metricRows.map((row) => {
@@ -153,7 +153,7 @@ export function SearchScorecard() {
         })}</tbody>
       </table></div>
       <p role="status">Per query: {scorecard.changes.improved} improved, {scorecard.changes.regressed} regressed, {scorecard.changes.unchanged} unchanged. {scorecard.changes.order_changed} queries changed their top {cutoff} order.</p>
-      <details className="genre-details"><summary>Results by query intent</summary><div className="table-wrap" tabIndex={0} role="region" aria-label="Results by query intent table"><table>
+      <details className="genre-details"><summary>Results by query intent</summary><div className="table-wrap" tabIndex={0} role="region" aria-label="Results by query intent table"><table className="fit-table">
         <caption>Answerable intents report nDCG@{cutoff} and MRR@{cutoff}. Unmatched queries report how many were left empty.</caption>
         <thead><tr><th scope="col">Intent</th><th scope="col">Queries</th><th scope="col">Current</th><th scope="col">Candidate</th></tr></thead>
         <tbody>{intents.map((intent) => {
@@ -174,13 +174,13 @@ export function SearchScorecard() {
           <option value="order">Order changed ({scorecard.changes.order_changed})</option>
           {intents.map((intent) => <option key={intent} value={intent}>{intentLabels[intent]} ({scorecard.by_intent[intent].queries})</option>)}
         </select></label></div>
-      <div className="table-wrap" tabIndex={0} role="region" aria-label="Query diagnostics table"><table>
+      <div className="table-wrap" tabIndex={0} role="region" aria-label="Query diagnostics table"><table className="fit-table">
         <caption>Select a query to compare its ranked results and labels.</caption>
-        <thead><tr><th scope="col">Query</th><th scope="col">Intent</th><th scope="col">Current nDCG</th><th scope="col">Candidate nDCG</th><th scope="col">Change</th></tr></thead>
+        <thead><tr><th scope="col">Query</th><th scope="col" className="intent-col">Intent</th><th scope="col">Current nDCG</th><th scope="col">Candidate nDCG</th><th scope="col">Change</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.current.id} className={row.current.id === detail.current.id ? "selected-row" : undefined}>
           <th scope="row"><button type="button" className="query-button" aria-pressed={row.current.id === detail.current.id}
             onClick={() => setSelected(row.current.id)}>{row.current.query}</button></th>
-          <td>{intentLabels[row.current.intent]}</td>
+          <td className="intent-col">{intentLabels[row.current.intent]}</td>
           <td>{row.current.answerable ? score(row.current.ndcg) : `${row.current.returned.length} returned`}</td>
           <td>{row.candidate.answerable ? score(row.candidate.ndcg) : `${row.candidate.returned.length} returned`}</td>
           <td className={`change-${row.change}`}>{changeLabels[row.change]}{row.order_changed && row.change === "unchanged" ? ", reordered" : ""}</td>

@@ -366,3 +366,6 @@ tbody tr.selected-row { background: #2a1f18; }
 .change-improved { color: #a9e2b4; }
 .change-regressed { color: #ffb0a0; }
 @media (max-width: 600px) { .slider-grid { grid-template-columns: minmax(0, 1fr); } }
+.fit-table th, .fit-table td { white-space: normal; }
+.fit-table td { font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .fit-table th, .fit-table td { padding: 7px 6px; font-size: .8rem; } .intent-col { display: none; } }
