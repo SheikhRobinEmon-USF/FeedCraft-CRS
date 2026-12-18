@@ -1,0 +1,48 @@
+{
+  "version": "search-relevance-v1",
+  "frozen_on": "2026-12-18",
+  "source": "Author-assigned relevance labels for the fictional 102-clip catalog. Labels were written from clip titles, genres, and descriptions before any ranker was scored against them.",
+  "grade_scale": {
+    "3": "Primary target: the clip the query names or the clearest match for its topic",
+    "2": "Relevant: a valid answer for the query or for one reading of an ambiguous query",
+    "1": "Partially relevant: related subject matter a viewer might accept",
+    "0": "Judged not relevant: a known lexical trap that should not count as a match"
+  },
+  "relevant_grade": 2,
+  "queries_sha256": "6db126b7965717db138c6aeb88570a8545603226f4ce3c03bc315c32fbaa0358",
+  "queries": [
+    { "id": "title-01", "intent": "exact_title", "query": "copper traces", "judgments": { "copper-traces": 3 } },
+    { "id": "title-02", "intent": "exact_title", "query": "the yellow tram", "judgments": { "yellow-tram": 3 } },
+    { "id": "title-03", "intent": "exact_title", "query": "molten form", "judgments": { "molten-form": 3 } },
+    { "id": "title-04", "intent": "exact_title", "query": "fern journal", "judgments": { "fern-journal": 3 } },
+    { "id": "title-05", "intent": "exact_title", "query": "opening the hive", "judgments": { "opening-the-hive": 3 } },
+    { "id": "title-06", "intent": "exact_title", "query": "the covered bridge", "judgments": { "the-covered-bridge": 3 } },
+    { "id": "title-07", "intent": "exact_title", "query": "the lava tunnel", "judgments": { "hollow-earth": 3 } },
+    { "id": "title-08", "intent": "exact_title", "query": "before the roast", "judgments": { "the-green-roast": 3 } },
+
+    { "id": "topic-01", "intent": "topic", "query": "bread", "judgments": { "flour-and-time": 3, "the-fold": 1 } },
+    { "id": "topic-02", "intent": "topic", "query": "coffee", "judgments": { "the-green-roast": 3 } },
+    { "id": "topic-03", "intent": "topic", "query": "telescope", "judgments": { "deep-listening": 3, "stars-on-sensor": 3, "dome-after-dark": 2, "crater-light": 1 } },
+    { "id": "topic-04", "intent": "topic", "query": "bicycle", "judgments": { "spoke-by-spoke": 3, "golden-lane": 2, "switchback": 2 } },
+    { "id": "topic-05", "intent": "topic", "query": "pottery", "judgments": { "clay-in-motion": 3, "shards-in-the-sand": 1 } },
+    { "id": "topic-06", "intent": "topic", "query": "lighthouse", "judgments": { "spiral-to-the-light": 3 } },
+    { "id": "topic-07", "intent": "topic", "query": "printmaking", "judgments": { "orange-ink": 3, "cutting-a-ridge": 2, "a-layer-at-a-time": 0 } },
+    { "id": "topic-08", "intent": "topic", "query": "running", "judgments": { "one-more-lap": 3, "lamps-and-laps": 3, "the-canyon-mile": 3, "grassland-run": 1 } },
+    { "id": "topic-09", "intent": "topic", "query": "weaving", "judgments": { "color-in-the-loom": 3, "threads-under-canvas": 3, "indigo-lift": 1 } },
+
+    { "id": "ambiguous-01", "intent": "ambiguous", "query": "blue", "judgments": { "blue-hour": 2, "blue-break": 2, "blue-hour-road": 2, "harbor-of-blue": 2, "the-blue-fountain": 2, "whitewashed-lanes": 1, "indigo-lift": 1 } },
+    { "id": "ambiguous-02", "intent": "ambiguous", "query": "window", "judgments": { "window-to-the-alps": 2, "window-rehearsal": 2, "the-bookshop-window": 2, "sea-greens": 1, "last-ferry": 1, "dome-after-dark": 1 } },
+    { "id": "ambiguous-03", "intent": "ambiguous", "query": "ice", "judgments": { "under-the-ice": 2, "the-past-in-ice": 2, "winter-oval": 1, "sea-greens": 0, "knots-at-the-station": 0, "solo-court": 0 } },
+    { "id": "ambiguous-04", "intent": "ambiguous", "query": "station", "judgments": { "the-station-roof": 2, "knots-at-the-station": 2, "window-to-the-alps": 1 } },
+    { "id": "ambiguous-05", "intent": "ambiguous", "query": "ridge", "judgments": { "cutting-a-ridge": 2, "wind-on-the-ridge": 2, "wind-measure": 1, "the-covered-bridge": 0 } },
+    { "id": "ambiguous-06", "intent": "ambiguous", "query": "harbor", "judgments": { "harbor-of-blue": 2, "last-ferry": 2, "deck-log": 1, "the-first-weigh-in": 1 } },
+    { "id": "ambiguous-07", "intent": "ambiguous", "query": "lap", "judgments": { "one-more-lap": 2, "lamps-and-laps": 2, "across-the-buoys": 1 } },
+
+    { "id": "unmatched-01", "intent": "unmatched", "query": "chess tournament", "judgments": {} },
+    { "id": "unmatched-02", "intent": "unmatched", "query": "stock market crash", "judgments": { "market-colors": 0, "the-first-weigh-in": 0, "threads-under-canvas": 0 } },
+    { "id": "unmatched-03", "intent": "unmatched", "query": "zzzzqqqq", "judgments": {} },
+    { "id": "unmatched-04", "intent": "unmatched", "query": "football stadium", "judgments": {} },
+    { "id": "unmatched-05", "intent": "unmatched", "query": "hospital emergency room", "judgments": { "light-geometry": 0, "spiral-to-the-light": 0 } },
+    { "id": "unmatched-06", "intent": "unmatched", "query": "orbital dinosaur wedding", "judgments": {} }
+  ]
+}

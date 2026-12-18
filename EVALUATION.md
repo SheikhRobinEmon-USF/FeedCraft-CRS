@@ -38,3 +38,26 @@ The seeded comparison had a 0.000 change in simulated nDCG@10. **Export experime
 The seeded check covers 20 queries that produce zero exact results with their starting genre. It counts a recovery when an offered search action returns the expected clip from the catalog metadata. Browsing the catalog without the query does not count. The cases cover filter conflicts, vocabulary differences, and one-edit typos. Three additional unmatched queries verify that the catalog offers no unsupported search matches.
 
 The current build recovers **20 of 20** seeded queries against a target of **16 of 20**. Related search requires a match for every distinct query token using the original word or a local synonym. It favors title matches over genre and description matches, with clip ID breaking score ties. The seeded result measures fixture coverage. It does not measure how often viewers choose a recovery action or play a clip in a live session. [Seed queries and expected clips](apps/web/src/catalog-search.test.ts)
+
+## Catalog search relevance scorecard
+
+The Search Relevance view in the Control Room runs the live catalog search and a candidate ranker on the same 30 pinned queries in [`fixtures/search_relevance.json`](fixtures/search_relevance.json): 8 exact titles, 9 topics, 7 ambiguous words, and 6 unmatched queries. The labels were written from clip titles, genres, and descriptions before any ranker was scored against them. Grades run from 0 (a known lexical trap judged not relevant) to 3 (primary target). A unit test checks the label set against a recorded SHA-256 fingerprint, so any label edit requires a new set version.
+
+- **Current** is the live catalog search: an exact phrase filter over title, genres, and description that returns matches in catalog order.
+- **Candidate v1** scores each distinct query word by the best field it matches (title 3, genre 2, description 1), requires every word to match, expands the local recovery synonyms, and adds 2 points when the whole query appears in the title. These settings were fixed before the first scoring run. Settings changed in the view after viewing results are labeled exploratory.
+
+A clip graded 2 or higher counts as relevant. **MRR@10** and **top-5 hit rate** use the first relevant clip. **Graded nDCG@10** uses gain 2^grade minus 1 against the ideal order of each query's labels. These three metrics cover the 24 answerable queries. Unmatched queries stay out of them and are scored on whether they return anything. Unlabeled clips earn no gain and are counted separately, as are clips judged not relevant. Both rankers break ties by clip ID.
+
+| Metric | Current | Candidate v1 |
+| --- | ---: | ---: |
+| MRR@10 | 0.743 | 0.833 |
+| Graded nDCG@10 | 0.741 | 0.772 |
+| Top-5 hit rate | 0.792 (19 of 24) | 0.833 (20 of 24) |
+| Answerable queries with no results | 5 of 24 | 4 of 24 |
+| Unmatched queries left empty | 6 of 6 | 6 of 6 |
+| Judged non-relevant clips in top 10 | 4 | 0 |
+| Unjudged clips in top 10 | 0 | 0 |
+
+At the query level, 4 queries improved, 2 regressed, and 24 were unchanged, and 8 queries changed their top-10 order. The candidate removes substring traps such as "ice" matching "rice" and "ridge" matching "bridge", and it finds "pottery" through a synonym. It regresses on "bicycle", where two description matches tie and the clip ID order places a grade 2 clip above the grade 3 clip, and on "lap", where whole-word matching misses "Lamps & Laps". Both rankers return nothing for "bread", "printmaking", "running", and "weaving", which need stemming or broader vocabulary. These results describe this fixed fictional set and are not holdout evidence for settings tuned on it. They do not measure click-through, plays, watch time, or revenue, and they are separate from the MovieLens recommendation metrics.
+
+Unit tests confirm that identical policies produce identical metrics, that moving the only relevant clip down lowers MRR, that unjudged clips and empty answers are reported separately, that returning clips for an unmatched query counts as a regression, and that all 30 query outputs reproduce. [Scorecard tests](apps/web/src/search-relevance.test.ts)

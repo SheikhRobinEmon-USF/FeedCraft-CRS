@@ -343,3 +343,26 @@ tbody tr:hover { background: #29211b; }
 .catalog-card-genres { display: flex; flex-wrap: wrap; gap: 4px; }
 @media (max-width: 960px) { .genre-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .genre-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.slider-grid { display: grid; gap: 4px 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.slider-grid output { float: right; color: var(--accent); }
+.slider-grid input[type=range] { width: 100%; }
+.settings h3 { font-size: 1.05rem; font-weight: 850; margin: 6px 0; }
+.settings h3 small { color: var(--muted); font: 650 .72rem/1 var(--mono); }
+.relevance-list li { align-items: flex-start; }
+.relevance-title { min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.relevance-tags { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; text-align: right; }
+.relevance-tags small { color: var(--muted); font: 600 .72rem/1.2 var(--mono); }
+.grade-tag { padding: 2px 7px; border-radius: 5px; font: 700 .72rem/1.4 var(--mono); white-space: nowrap; }
+.grade-tag.grade-3 { background: #4a2a19; color: #ffc9a8; }
+.grade-tag.grade-2 { background: #3b2c1d; color: #f6d3b3; }
+.grade-tag.grade-1 { background: #2c2823; color: #ded3c6; }
+.grade-tag.grade-0 { background: #3a1d1d; color: #ffbcbc; }
+.grade-tag.unjudged { border: 1px dashed #6c625a; color: var(--muted); }
+.query-button { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: #26211d; color: var(--text); font-weight: 750; text-align: left; }
+.query-button:hover { border-color: #9d654e; }
+.query-button[aria-pressed=true] { background: #38261c; border-color: #895338; color: #ffc09e; }
+tbody tr.selected-row { background: #2a1f18; }
+.change-improved { color: #a9e2b4; }
+.change-regressed { color: #ffb0a0; }
+@media (max-width: 600px) { .slider-grid { grid-template-columns: minmax(0, 1fr); } }
