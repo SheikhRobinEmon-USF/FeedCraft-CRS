@@ -128,9 +128,49 @@ test("feed creator cap is optional, persists across reload, and can be disabled"
   await expect(titles).toHaveText(baseline);
 });
 
+test("viewer undoes refreshed and pending feedback and recovers the previous queue", async ({ page }) => {
+  await page.goto("/feed/");
+  const refresh = page.getByRole("button", { name: "Refresh for You" });
+  await expect(refresh).toBeEnabled();
+  const titles = page.getByRole("region", { name: "Ranked clips" }).locator(".lineup-copy strong");
+  const baseline = await titles.allTextContents();
+  const undo = page.getByRole("button", { name: /^Undo .* on / }).first();
+  await expect(page.getByRole("button", { name: "No feedback to undo" }).first()).toBeDisabled();
+
+  await page.getByRole("button", { name: "♡ Like", exact: true }).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await refresh.click();
+  await expect(page.getByText(/Feed refreshed/).last()).toBeVisible();
+  const changed = await titles.allTextContents();
+  expect(changed).not.toEqual(baseline);
+
+  await expect(undo).toHaveAccessibleName(`Undo save on ${baseline[0]}`);
+  await undo.click();
+  await expect(page.getByText(/Undid save .* queue re-ranked/).last()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Saved" })).toHaveCount(0);
+  await page.getByRole("button", { name: `Undo like on ${baseline[0]}` }).first().click();
+  await expect(titles).toHaveText(baseline);
+  await expect(page.getByRole("button", { name: "♡ Like", exact: true })).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByRole("button", { name: "Dislike", exact: true }).click();
+  const toast = page.locator(".status-note").last();
+  await expect(toast).toContainText("Disliked");
+  if (process.env.FEEDCRAFT_SCREENSHOTS) await page.screenshot({ path: test.info().outputPath("feedback-undo.png") });
+  await toast.getByRole("button", { name: `Undo dislike on ${baseline[0]}` }).click();
+  await expect(page.getByText(/Undid dislike .* had not reached your queue/).last()).toBeVisible();
+  await expect(refresh.locator(".pending-count")).toHaveCount(0);
+  await expect(titles).toHaveText(baseline);
+
+  await page.reload();
+  await expect(titles).toHaveText(baseline);
+  await expect(page.getByRole("button", { name: "No feedback to undo" }).first()).toBeDisabled();
+});
+
 test("discovery passes automated accessibility checks and fits the viewport", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "The discovery feed." })).toBeVisible();
+  // The score fades in from partial opacity; scan contrast after the transition settles.
+  await expect(page.locator(".score-head strong")).toHaveCSS("opacity", "1");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(result.violations).toEqual([]);
@@ -176,6 +216,38 @@ test("the optional API retries only unaccepted events and preserves progress acr
   await navigate(page, "Preferences");
   await page.getByRole("button", { name: "Reset demo" }).click();
   await expect(page.getByText("No activity yet.")).toBeVisible();
+});
+
+test("undo is unavailable while an API refresh is in flight", async ({ page }) => {
+  test.skip(!process.env.FEEDCRAFT_TEST_API, "Local API integration fixture is disabled");
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/recommendations", async (route) => {
+    if (route.request().method() === "POST") await pending;
+    await route.continue();
+  });
+  try {
+    await page.goto("/profile/");
+    await page.getByLabel(/Use local API/).check();
+    await page.goto("/feed/");
+    await page.getByRole("button", { name: "♡ Like", exact: true }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    const toastUndo = page.locator(".status-note").last().getByRole("button", { name: /^Undo save on / });
+    await expect(toastUndo).toBeEnabled();
+    const started = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/recommendations"));
+    await page.getByRole("button", { name: /Refresh for You/ }).click();
+    await started;
+    await expect(page.getByRole("button", { name: /^Undo save on / }).first()).toBeDisabled();
+    await expect(toastUndo).toBeDisabled();
+    release();
+    await expect(page.getByText("synthetic-als-v1", { exact: true })).toBeVisible();
+    await expect(page.getByText("Earlier feedback was sent to the local API")).toBeVisible();
+    await expect(page.getByRole("button", { name: "No feedback to undo" }).first()).toBeDisabled();
+  } finally {
+    release();
+    await page.goto("/profile/");
+    await page.getByRole("button", { name: "Reset demo" }).click();
+  }
 });
 
 test("leaving the feed cancels an in-flight API refresh", async ({ page }) => {

@@ -21,6 +21,8 @@ In **For You → Feed tuning**, turn on **Limit to 2 clips per creator** to cap 
 
 In **Catalog**, an empty search can suggest a spelling correction, search the same query across all genres, or find related clips using local synonyms. The catalog keeps your search and genre until you choose a recovery action. The demo sends no search queries to an external service. [Recovery evaluation](EVALUATION.md#catalog-zero-result-recovery)
 
+**Undo last feedback** reverses your most recent like, dislike, save, removal from saved clips, or skip. If that choice already shaped the queue, the queue is re-ranked without it; if it was still pending, it is dropped before the next refresh. The control sits in Session signals and Preferences, and each feedback notification offers Undo. With the optional local API, events the API has already accepted stay in place because the API has no delete route. [Undo checks](EVALUATION.md#recommendation-feedback-undo)
+
 In **Search Relevance**, the Control Room scores the live catalog search and a configurable candidate ranker on the same 30 pinned queries with frozen labels. It reports MRR@10, graded nDCG@10, top-5 hit rate, empty answers, and false positives on unmatched queries. Select any query to compare both ranked lists, their labels, and rank movement, or export the scorecard as JSON. [Search relevance evaluation](EVALUATION.md#catalog-search-relevance-scorecard)
 
 ## Run the optional API and research pipeline
