@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Activity, ArrowUpRight, LibraryBig, BarChart3, Compass, Film, FlaskConical, Menu, Play, Radar, RefreshCw, SearchCheck, SlidersHorizontal, Sparkles, Workflow, X } from "lucide-react";
+import { Activity, ArrowUpRight, LibraryBig, BarChart3, Compass, Film, FlaskConical, Menu, Play, Radar, RefreshCw, SearchCheck, Undo2, SlidersHorizontal, Sparkles, Workflow, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import { catalog, defaults, genres, items, personas, rank, type Event, type Kind
 import { ClipCatalog } from "./clip-catalog";
 import { PolicyControls, ScreeningRoom } from "./screening-room";
 import type { LabView } from "./laboratory";
+import { lastUndoable, undoLabels, undoLastFeedback } from "./feedback-undo";
 
 const Laboratory = dynamic(() => import("./laboratory").then((module) => module.Laboratory));
 
@@ -103,6 +104,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
   const [selected, setSelected] = useState("");
   const [playing, setPlaying] = useState("");
   const [status, setStatus] = useState("");
+  const [statusUndo, setStatusUndo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [comparison, setComparison] = useState<string[]>([]);
 
@@ -151,9 +153,9 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
 
   useEffect(() => {
     if (!status) return;
-    const timer = setTimeout(() => setStatus(""), 5500);
+    const timer = setTimeout(() => { setStatus(""); setStatusUndo(false); }, statusUndo ? 9000 : 5500);
     return () => clearTimeout(timer);
-  }, [status]);
+  }, [status, statusUndo]);
 
   if (freshStart) {
     return <main className="content"><h1>Starting a fresh test</h1><p role="status">Resetting this tab’s demo session…</p></main>;
@@ -168,6 +170,37 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
   const saved = new Set(state.events.reduce<string[]>((list, event) => event.event_type === "save"
     ? [...list, event.item_id] : event.event_type === "unsave" ? list.filter((id) => id !== event.item_id) : list, []));
   const feedback = state.events.length - state.snapshot.length;
+  const locked = state.token ? state.syncedEvents ?? 0 : 0;
+  const undoTarget = lastUndoable(state, locked);
+  const undoName = undoTarget ? `Undo ${undoLabels[undoTarget.event.event_type]} on ${items[undoTarget.event.item_id].title}` : "No feedback to undo";
+
+  function announce(message: string, undoable = false) {
+    setStatus(message);
+    setStatusUndo(undoable);
+  }
+
+  function undo() {
+    const current = stateRef.current;
+    const result = undoLastFeedback(current, current.token ? current.syncedEvents ?? 0 : 0);
+    if (!result) {
+      announce("No feedback to undo.");
+      return;
+    }
+    const { undone } = result;
+    const title = items[undone.event.item_id].title;
+    if (undone.applied) {
+      const before = current.ranking ?? rank(current.snapshot, current.policy, queueSize);
+      commit(result.log);
+      const after = rank(result.log.snapshot, result.log.policy, queueSize);
+      setComparison(before.items.map((row) => row.item_id));
+      if (!after.items.some((row) => row.item_id === selected)) select(after.items[0]?.item_id ?? "");
+      const moved = after.items.filter((row, index) => row.item_id !== before.items[index]?.item_id).length;
+      announce(`Undid ${undoLabels[undone.event.event_type]} · ${title} · queue re-ranked${moved ? `, ${moved} positions changed` : ", same order"}`);
+    } else {
+      commit(result.log);
+      announce(`Undid ${undoLabels[undone.event.event_type]} · ${title} · it had not reached your queue yet`);
+    }
+  }
 
   function select(id: string) {
     setSelected(id);
@@ -191,7 +224,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
       catch (error) {
         if (signal.aborted) return;
         if (!(error instanceof Error) || error.message !== "401") {
-          setStatus("Could not clear the previous API session. Retry while the API is online.");
+          announce("Could not clear the previous API session. Retry while the API is online.");
           return;
         }
       }
@@ -202,14 +235,14 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
       policy: { ...defaults, interests: entry.interests, exploration: entry.exploration } });
     select("");
     setComparison([]);
-    setStatus(`${entry.label} session started.`);
+    announce(`${entry.label} session started.`);
     if (launch) router.push("/feed/");
   }
 
   function record(id: string, kind: Kind) {
     const current = stateRef.current;
     if (current.events.length >= 500) {
-      setStatus("Reset the demo to collect more feedback.");
+      announce("Reset the demo to collect more feedback.");
       return;
     }
     if (kind === "play" && current.events.some((event) => event.item_id === id && event.event_type === kind)) return;
@@ -224,7 +257,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
     commit({ ...current, events: [...current.events, event] });
     const labels: Record<Kind, string> = { play: "Playback started", finish: "Clip finished", skip: "Clip skipped",
       like: "Liked", dislike: "Disliked", save: "Saved", unsave: "Removed from saved clips" };
-    setStatus(`${labels[kind]} · ${items[id].title}`);
+    announce(`${labels[kind]} · ${items[id].title}`, kind !== "play" && kind !== "finish");
   }
 
   async function refresh() {
@@ -259,16 +292,16 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
       const previous = before.ranking ?? rank(before.snapshot, before.policy, queueSize);
       setComparison(previous.items.map((row) => row.item_id));
       const moved = displayed.items.filter((row, index) => row.item_id !== previous.items[index]?.item_id).length;
-      setStatus(`Feed refreshed · ${displayed.items.length} ranked clips · ${moved ? `${moved} positions changed` : "same order"}`);
+      announce(`Feed refreshed · ${displayed.items.length} ranked clips · ${moved ? `${moved} positions changed` : "same order"}`);
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof Error && error.message === "401") {
         commit({ ...stateRef.current, token: undefined, syncedEvents: 0 });
-        setStatus("The API session expired. Refresh again to open a new session.");
+        announce("The API session expired. Refresh again to open a new session.");
       } else {
         // Keep the accepted prefix so a partial upload can resume on retry.
         if (token && syncedEvents !== stateRef.current.syncedEvents) commit({ ...stateRef.current, syncedEvents });
-        setStatus("The local API is unavailable. You can retry or switch to browser ranking in Preferences.");
+        announce("The local API is unavailable. You can retry or switch to browser ranking in Preferences.");
       }
     } finally {
       if (!signal.aborted) setBusy(false);
@@ -332,7 +365,12 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
                 <span className="panel-meta">{feedback} pending</span></div>
                 <div className="panel-body">{state.events.length ? <ul className="signal-list">
                   {state.events.slice(-4).toReversed().map((event) => <li key={event.event_id}><span>{items[event.item_id].title}</span><code>{event.event_type}</code></li>)}
-                </ul> : <p className="micro">Watch or react to a clip to start shaping your feed.</p>}</div>
+                </ul> : <p className="micro">Watch or react to a clip to start shaping your feed.</p>}
+                <div className="undo-row">
+                  <button type="button" className="undo-button" disabled={!undoTarget || busy} aria-label={undoName} onClick={undo}>
+                    <Undo2 size={15} aria-hidden="true" /> Undo last feedback</button>
+                  <small>{undoTarget ? `${undoTarget.applied ? "In your queue" : "Pending"}: ${undoLabels[undoTarget.event.event_type]} on ${items[undoTarget.event.item_id].title}` : locked ? "Earlier feedback was sent to the local API" : "Nothing to undo"}</small>
+                </div></div>
               </section>
             </div>
             <Inspector ranking={ranking} row={view === "watch" ? ranking.items.find((row) => row.item_id === heroId) : currentRow} />
@@ -370,7 +408,11 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
             </section>
             <section className="panel settings"><h2>Saved clips</h2>{saved.size ? <ul className="trace-list">{[...saved].map((id) => <li key={id}><Link href={`/watch/${id}/`}>{items[id].title}</Link>
               <button type="button" aria-label={`Remove ${items[id].title} from saved clips`} onClick={() => record(id, "unsave")}>Remove</button></li>)}</ul> : <p className="muted">No saved clips yet.</p>}</section>
-            <section className="panel settings"><h2>Session history</h2>{state.events.length ? <ul className="trace-list">{state.events.slice(-20).toReversed().map((event) =>
+            <section className="panel settings"><div className="lab-panel-head"><h2>Session history</h2>
+              <button type="button" className="undo-button" disabled={!undoTarget || busy} aria-label={undoName} title={undoName} onClick={undo}>
+                <Undo2 size={15} aria-hidden="true" /> Undo last feedback</button></div>
+              {locked > 0 && <p className="micro">The first {locked} {locked === 1 ? "event was" : "events were"} sent to the local API and cannot be undone here.</p>}
+              {state.events.length ? <ul className="trace-list">{state.events.slice(-20).toReversed().map((event) =>
               <li key={event.event_id}>{items[event.item_id].title}<span>{event.event_type}</span></li>)}</ul> : <p className="muted">No activity yet.</p>}</section>
           </div>
         </>}
@@ -386,7 +428,9 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
         <p className="sr-only" role="status">{status}</p>
         <AnimatePresence initial={false}>
           {status && <motion.div key={status} className="status-note" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}>
-            <span>{status}</span><button type="button" aria-label="Dismiss notification" onClick={() => setStatus("")}><X size={16} /></button>
+            <span>{status}</span>
+            {statusUndo && undoTarget && <button type="button" className="status-undo" aria-label={undoName} onClick={undo}>Undo</button>}
+            <button type="button" aria-label="Dismiss notification" onClick={() => announce("")}><X size={16} /></button>
           </motion.div>}
         </AnimatePresence>
         <footer className="foot"><span>FeedCraft</span><span>Fictional viewing sessions · Original simulated media</span></footer>

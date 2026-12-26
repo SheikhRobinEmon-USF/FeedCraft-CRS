@@ -369,3 +369,9 @@ tbody tr.selected-row { background: #2a1f18; }
 .fit-table th, .fit-table td { white-space: normal; }
 .fit-table td { font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .fit-table th, .fit-table td { padding: 7px 6px; font-size: .8rem; } .intent-col { display: none; } }
+.undo-button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: #26211d; color: var(--text); font-size: .78rem; font-weight: 800; white-space: nowrap; }
+.undo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.undo-row small { min-width: 0; color: var(--muted); font-size: .76rem; }
+.undo-button:hover:not(:disabled) { border-color: #9d654e; background: var(--panel-hover); }
+.undo-button:disabled { cursor: not-allowed; opacity: .55; }
+.status-note .status-undo { display: inline-flex; width: auto; padding: 0 10px; border: 1px solid #a26a4a; color: #ffe1cf; font-weight: 800; }
