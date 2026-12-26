@@ -218,6 +218,38 @@ test("the optional API retries only unaccepted events and preserves progress acr
   await expect(page.getByText("No activity yet.")).toBeVisible();
 });
 
+test("undo is unavailable while an API refresh is in flight", async ({ page }) => {
+  test.skip(!process.env.FEEDCRAFT_TEST_API, "Local API integration fixture is disabled");
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/recommendations", async (route) => {
+    if (route.request().method() === "POST") await pending;
+    await route.continue();
+  });
+  try {
+    await page.goto("/profile/");
+    await page.getByLabel(/Use local API/).check();
+    await page.goto("/feed/");
+    await page.getByRole("button", { name: "♡ Like", exact: true }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    const toastUndo = page.locator(".status-note").last().getByRole("button", { name: /^Undo save on / });
+    await expect(toastUndo).toBeEnabled();
+    const started = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/recommendations"));
+    await page.getByRole("button", { name: /Refresh for You/ }).click();
+    await started;
+    await expect(page.getByRole("button", { name: /^Undo save on / }).first()).toBeDisabled();
+    await expect(toastUndo).toBeDisabled();
+    release();
+    await expect(page.getByText("synthetic-als-v1", { exact: true })).toBeVisible();
+    await expect(page.getByText("Earlier feedback was sent to the local API")).toBeVisible();
+    await expect(page.getByRole("button", { name: "No feedback to undo" }).first()).toBeDisabled();
+  } finally {
+    release();
+    await page.goto("/profile/");
+    await page.getByRole("button", { name: "Reset demo" }).click();
+  }
+});
+
 test("leaving the feed cancels an in-flight API refresh", async ({ page }) => {
   test.skip(!process.env.FEEDCRAFT_TEST_API, "Local API integration fixture is disabled");
   let release!: () => void;

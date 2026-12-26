@@ -106,6 +106,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
   const [status, setStatus] = useState("");
   const [statusUndo, setStatusUndo] = useState(false);
   const [busy, setBusy] = useState(false);
+  const refreshing = useRef(false);
   const [comparison, setComparison] = useState<string[]>([]);
 
   function commit(next: State) {
@@ -180,6 +181,8 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
   }
 
   function undo() {
+    // A refresh in flight would write its captured snapshot back, restoring the undone event.
+    if (refreshing.current) return;
     const current = stateRef.current;
     const result = undoLastFeedback(current, current.token ? current.syncedEvents ?? 0 : 0);
     if (!result) {
@@ -266,6 +269,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
     const before = stateRef.current;
     let token = before.token;
     let syncedEvents = token ? before.syncedEvents ?? 0 : 0;
+    refreshing.current = true;
     setBusy(true);
     try {
       let next: Ranking;
@@ -304,6 +308,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
         announce("The local API is unavailable. You can retry or switch to browser ranking in Preferences.");
       }
     } finally {
+      refreshing.current = false;
       if (!signal.aborted) setBusy(false);
     }
   }
@@ -429,7 +434,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
         <AnimatePresence initial={false}>
           {status && <motion.div key={status} className="status-note" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}>
             <span>{status}</span>
-            {statusUndo && undoTarget && <button type="button" className="status-undo" aria-label={undoName} onClick={undo}>Undo</button>}
+            {statusUndo && undoTarget && <button type="button" className="status-undo" aria-label={undoName} disabled={busy} onClick={undo}>Undo</button>}
             <button type="button" aria-label="Dismiss notification" onClick={() => announce("")}><X size={16} /></button>
           </motion.div>}
         </AnimatePresence>
