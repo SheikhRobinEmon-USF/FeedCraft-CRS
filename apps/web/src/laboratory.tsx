@@ -11,10 +11,11 @@ import { asset, items, rank, seedEvents, type Policy, type Ranking } from "./ran
 import { runCatalogChecks } from "./catalog-checks";
 import { runCreatorExposureCheck } from "./creator-exposure";
 import { modelTitles, type Model, type Report } from "./model-summary";
+import { SearchScorecard } from "./search-scorecard";
 
 registerCharts([BarChart, AriaComponent, GridComponent, TooltipComponent, SVGRenderer]);
 
-export type LabView = "models" | "evaluation" | "simulator";
+export type LabView = "models" | "evaluation" | "simulator" | "search";
 const modelKeys = Object.keys(modelTitles) as Model[];
 const metricLabels = {
   ndcg: "nDCG", recall: "Recall", mrr: "MRR", hit_rate: "Hit rate", coverage: "Catalog coverage",
@@ -261,10 +262,11 @@ function Simulator({ policy }: { policy: Policy }) {
 }
 
 export function Laboratory({ view, policy }: { view: LabView; policy: Policy }) {
-  const titles = { models: "Models", evaluation: "Evaluation", simulator: "Policy Simulator" };
+  const titles = { models: "Models", evaluation: "Evaluation", simulator: "Policy Simulator", search: "Search Relevance" };
   const subtitles = { models: "Compare three baselines on the same chronological split.",
     evaluation: "Inspect the dataset, candidate protocol, and measured results.",
-    simulator: "Replay one fictional session and compare two ranking policies." };
+    simulator: "Replay one fictional session and compare two ranking policies.",
+    search: "Score catalog search against frozen relevance labels and compare a candidate ranker." };
   return <><div className="intro"><div><p className="eyebrow accent">CONTROL ROOM</p><h1>{titles[view]}</h1><p>{subtitles[view]}</p></div></div>
-    {view === "simulator" ? <Simulator policy={policy} /> : <Evaluations view={view} />}</>;
+    {view === "simulator" ? <Simulator policy={policy} /> : view === "search" ? <SearchScorecard /> : <Evaluations view={view} />}</>;
 }

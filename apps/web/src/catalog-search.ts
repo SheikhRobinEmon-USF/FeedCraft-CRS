@@ -30,21 +30,55 @@ export function searchCatalog(query: string, genre: string) {
     (!genre || clip.genres.includes(genre)) && searchable.includes(term)).map(({ clip }) => clip);
 }
 
-export function searchRelatedClips(query: string, genre: string) {
-  if (normalize(query).length > 80) return [];
+export type FieldedSearchOptions = {
+  /** Points a query token earns from the best field it matches. A zero weight leaves that field unsearched. */
+  weights: { title: number; genres: number; description: number };
+  /** "all" requires every distinct token to match a searched field; "any" requires at least one. */
+  match: "all" | "any";
+  /** Expand tokens with the local synonym list used by zero-result recovery. */
+  synonyms: boolean;
+  /** Extra points when the whole normalized query appears inside the clip title. */
+  phraseBonus: number;
+};
+
+/** The field priorities used by related search since zero-result recovery shipped. */
+export const relatedSearchOptions: FieldedSearchOptions = {
+  weights: { title: 3, genres: 2, description: 1 }, match: "all", synonyms: true, phraseBonus: 0,
+};
+
+/** Scores clips by token matches per field. Ties break by ascending clip ID so results are reproducible. */
+export function rankFieldedClips(query: string, genre: string, options: FieldedSearchOptions) {
+  const term = normalize(query);
+  if (term.length > 80) return [];
   const tokens = [...new Set(wordsOf(query))];
   if (!tokens.length) return [];
-  const groups = tokens.map((token) => [token, ...(Object.hasOwn(synonyms, token) ? synonyms[token] : [])]);
+  const groups = tokens.map((token) =>
+    [token, ...(options.synonyms && Object.hasOwn(synonyms, token) ? synonyms[token] : [])]);
+  const weights = [options.weights.title, options.weights.genres, options.weights.description];
   return index.flatMap(({ clip, fields }) => {
     if (genre && !clip.genres.includes(genre)) return [];
     let score = 0;
+    let matched = 0;
     for (const group of groups) {
-      const field = fields.findIndex((words) => group.some((word) => words.includes(word)));
-      if (field === -1) return [];
-      score += fields.length - field;
+      let best = 0;
+      fields.forEach((words, field) => {
+        if (weights[field] > best && group.some((word) => words.includes(word))) best = weights[field];
+      });
+      if (best === 0) {
+        if (options.match === "all") return [];
+        continue;
+      }
+      matched++;
+      score += best;
     }
+    if (!matched) return [];
+    if (options.phraseBonus > 0 && normalize(clip.title).includes(term)) score += options.phraseBonus;
     return [{ clip, score }];
-  }).sort((a, b) => b.score - a.score || (a.clip.id < b.clip.id ? -1 : 1)).map(({ clip }) => clip);
+  }).sort((a, b) => b.score - a.score || (a.clip.id < b.clip.id ? -1 : 1));
+}
+
+export function searchRelatedClips(query: string, genre: string) {
+  return rankFieldedClips(query, genre, relatedSearchOptions).map(({ clip }) => clip);
 }
 
 function oneEdit(first: string, second: string): boolean {
