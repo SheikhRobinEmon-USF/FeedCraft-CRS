@@ -1,10 +1,12 @@
 """Read the verified GroupLens archive without redistributing it."""
 
 import hashlib
+import ssl
 from pathlib import Path
 from urllib.request import urlopen
 from zipfile import ZipFile
 
+import certifi
 import numpy as np
 
 ARCHIVE = Path("data/ml-100k.zip")
@@ -22,9 +24,15 @@ def verify(payload):
     return digest
 
 
+def tls_context():
+    # GroupLens chains to a root in Mozilla's store that some OS stores omit.
+    # Verify against the pinned certifi bundle; certificate checks stay on.
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 def download():
     if not ARCHIVE.exists():
-        with urlopen(URL, timeout=30) as response:
+        with urlopen(URL, timeout=30, context=tls_context()) as response:
             payload = response.read(8_000_001)
         verify(payload)
         ARCHIVE.parent.mkdir(parents=True, exist_ok=True)
