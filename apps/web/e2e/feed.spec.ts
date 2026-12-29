@@ -69,6 +69,40 @@ test("lab renders data and exports a reproducible synthetic comparison", async (
   expect(typeof report.creator_exposure.ndcg_change).toBe("number");
 });
 
+test("search relevance scorecard compares rankers on frozen labels and exports reproducible results", async ({ page }, testInfo) => {
+  await page.goto("/lab/evaluation/");
+  await navigate(page, "Search Relevance");
+  await expect(page.getByRole("heading", { name: "Search Relevance", level: 1 })).toBeVisible();
+  const scorecard = page.getByRole("region", { name: "Scorecard", exact: true });
+  await expect(scorecard.getByRole("row", { name: /MRR@10/ }).getByRole("cell")).toHaveText(["0.743", "0.833", "+0.090 (better)"]);
+  await expect(scorecard.getByRole("row", { name: /Judged non-relevant/ }).getByRole("cell")).toHaveText(["4", "0", "-4 (better)"]);
+  await expect(scorecard.getByText("Per query: 4 improved, 2 regressed, 24 unchanged.", { exact: false })).toBeVisible();
+
+  const diagnostics = page.getByRole("region", { name: "Query diagnostics", exact: true });
+  await diagnostics.getByLabel("Show").selectOption("regressed");
+  await expect(diagnostics.getByRole("row")).toHaveCount(3);
+  await diagnostics.getByRole("button", { name: "lap", exact: true }).click();
+  const detail = page.getByRole("region", { name: /Query .lap./ });
+  await expect(detail.getByText("Lamps & Laps (Grade 2)", { exact: false })).toBeVisible();
+  if (process.env.FEEDCRAFT_SCREENSHOTS) await page.screenshot({ path: testInfo.outputPath("search-relevance.png"), fullPage: true });
+
+  await page.getByLabel("Ranking method").selectOption("exact");
+  await expect(scorecard.getByRole("row", { name: /MRR@10/ }).getByRole("cell")).toHaveText(["0.743", "0.743", "No change"]);
+  await expect(page.getByText(/Exploratory settings/)).toBeVisible();
+  await page.getByRole("button", { name: "Restore candidate v1" }).click();
+  await expect(scorecard.getByRole("row", { name: /MRR@10/ }).getByRole("cell")).toHaveText(["0.743", "0.833", "+0.090 (better)"]);
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export search scorecard JSON" }).click();
+  const report = JSON.parse(await readFile(await (await download).path(), "utf8"));
+  expect(report.relevance_set).toBe("search-relevance-v1");
+  expect(report.rows).toHaveLength(30);
+  expect(report.changes).toEqual({ improved: 4, regressed: 2, unchanged: 24, order_changed: 8 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(result.violations).toEqual([]);
+});
+
 test("feed creator cap is optional, persists across reload, and can be disabled", async ({ page }) => {
   await page.goto("/feed/");
   await expect(page.getByRole("button", { name: "Refresh for You" })).toBeEnabled();

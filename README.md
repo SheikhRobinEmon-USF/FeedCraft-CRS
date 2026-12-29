@@ -1,6 +1,6 @@
 # FeedCraft
 
-FeedCraft is a recommendation lab for short clips. Pick a fictional profile, swipe or use arrow keys in the screening room, and react to clips. Refresh to watch the playlist reorder, or freeze the candidate pool and change the exploration slider to compare ranks. The searchable Catalog exposes all clips. The Control Room compares three MovieLens baselines, replays a fictional session against two ranking policies, and shows controlled top-10 checks for the demo catalog.
+FeedCraft is a recommendation lab for short clips. Pick a fictional profile, swipe or use arrow keys in the screening room, and react to clips. Refresh to watch the playlist reorder, or freeze the candidate pool and change the exploration slider to compare ranks. The searchable Catalog exposes all clips. The Control Room compares three MovieLens baselines, replays a fictional session against two ranking policies, shows controlled top-10 checks for the demo catalog, and scores catalog search against frozen relevance labels.
 
 ## Demo access
 
@@ -20,6 +20,8 @@ Open [localhost:3000](http://127.0.0.1:3000). Installation downloads locked npm 
 In **For You → Feed tuning**, turn on **Limit to 2 clips per creator** to cap each recommendation queue. The cap is off by default and a constrained pool can return a shorter queue. In **Policy Simulator → Creator Exposure Guardrail**, compare the seeded top-10 queues and export the metrics, rankings, and inputs as experiment JSON. The creators and relevance grades are synthetic. [Creator exposure methodology](EVALUATION.md#seeded-creator-exposure-check)
 
 In **Catalog**, an empty search can suggest a spelling correction, search the same query across all genres, or find related clips using local synonyms. The catalog keeps your search and genre until you choose a recovery action. The demo sends no search queries to an external service. [Recovery evaluation](EVALUATION.md#catalog-zero-result-recovery)
+
+In **Search Relevance**, the Control Room scores the live catalog search and a configurable candidate ranker on the same 30 pinned queries with frozen labels. It reports MRR@10, graded nDCG@10, top-5 hit rate, empty answers, and false positives on unmatched queries. Select any query to compare both ranked lists, their labels, and rank movement, or export the scorecard as JSON. [Search relevance evaluation](EVALUATION.md#catalog-search-relevance-scorecard)
 
 ## Run the optional API and research pipeline
 

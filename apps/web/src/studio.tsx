@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Activity, ArrowUpRight, LibraryBig, BarChart3, Compass, Film, FlaskConical, Menu, Play, Radar, RefreshCw, SlidersHorizontal, Sparkles, Workflow, X } from "lucide-react";
+import { Activity, ArrowUpRight, LibraryBig, BarChart3, Compass, Film, FlaskConical, Menu, Play, Radar, RefreshCw, SearchCheck, SlidersHorizontal, Sparkles, Workflow, X } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,6 +28,7 @@ const nav = [
   { view: "models", href: "/lab/models/", label: "Models", icon: FlaskConical },
   { view: "evaluation", href: "/lab/evaluation/", label: "Evaluation", icon: BarChart3 },
   { view: "simulator", href: "/lab/simulator/", label: "Policy Simulator", icon: Workflow },
+  { view: "search", href: "/lab/search/", label: "Search Relevance", icon: SearchCheck },
 ] as const;
 const personaIcons = [Compass, Film, Sparkles];
 
@@ -296,7 +297,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
 
   const toggle = (current: string[], value: string) => current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value];
   const allModes = view === "feed" || view === "home" || view === "watch";
-  const labView = view === "models" || view === "evaluation" || view === "simulator";
+  const labView = view === "models" || view === "evaluation" || view === "simulator" || view === "search";
   const reaction = state.events.findLast((event) => event.item_id === heroId && (event.event_type === "like" || event.event_type === "dislike"))?.event_type;
   const feedIntro = view === "home" ? "Short films, ranked for you. Every reaction changes what comes next." :
     view === "watch" ? hero?.description : "Watch, react, and refresh to see what moves in your queue.";

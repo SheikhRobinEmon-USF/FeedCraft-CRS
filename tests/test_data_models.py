@@ -1,6 +1,11 @@
+import hashlib
+import ssl
+
+import certifi
 import numpy as np
 import pytest
 
+from services.recs import data
 from services.recs.data import temporal_split, verify
 from services.recs.models import fit, score
 
@@ -44,3 +49,32 @@ def test_collaborative_models_fit_deterministically():
 def test_unverified_archive_rejected():
     with pytest.raises(ValueError, match="checksum"):
         verify(b"invalid")
+
+
+def test_download_verifies_tls_with_the_pinned_certifi_bundle(tmp_path, monkeypatch):
+    payload = b"archive"
+    seen = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, limit):
+            return payload
+
+    def fake_urlopen(url, timeout, context):
+        seen.update(url=url, context=context)
+        return Response()
+
+    monkeypatch.setattr(data, "ARCHIVE", tmp_path / "ml-100k.zip")
+    monkeypatch.setattr(data, "SHA256", hashlib.sha256(payload).hexdigest())
+    monkeypatch.setattr(data, "urlopen", fake_urlopen)
+    data.download()
+    context = seen["context"]
+    assert seen["url"] == data.URL
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+    assert context.cert_store_stats()["x509_ca"] == ssl.create_default_context(cafile=certifi.where()).cert_store_stats()["x509_ca"]
+    assert (tmp_path / "ml-100k.zip").read_bytes() == payload
