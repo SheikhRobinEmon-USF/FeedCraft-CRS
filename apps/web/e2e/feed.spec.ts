@@ -168,7 +168,7 @@ test("viewer undoes refreshed and pending feedback and recovers the previous que
 
 test("discovery passes automated accessibility checks and fits the viewport", async ({ page }, testInfo) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "The discovery feed." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Discover", level: 1 })).toBeVisible();
   // The score fades in from partial opacity; scan contrast after the transition settles.
   await expect(page.locator(".score-head strong")).toHaveCSS("opacity", "1");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
