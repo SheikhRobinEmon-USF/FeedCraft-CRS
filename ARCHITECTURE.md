@@ -21,7 +21,7 @@ There are two independent paths. The offline pipeline evaluates baselines on Mov
 
 `apps/web/src/rank.ts` is a pure function of the session events, the policy, and the catalog.
 
-1. **Candidates.** All clips, or a frozen list of IDs when the candidate pool is frozen. Hidden genres, the intensity limit, and optionally seen clips are removed, and each removal is recorded with its reason.
+1. **Candidates.** All clips, or a frozen list of IDs when the candidate pool is frozen. Clips that the inventory feed (`fixtures/inventory.json`) marks unavailable, or does not list, are removed first. Then hidden genres, the intensity limit, and optionally seen clips are removed. Each removal is recorded with its reason.
 2. **Scoring.** Each clip gets an additive score: popularity, selected interests, genre affinity from the latest like or dislike and the current saved state per clip, an exploration bonus for less popular clips, and a penalty for repeat exposure.
 3. **Post-ranking.** A greedy pass adds a penalty for genres already placed higher in the list. If the creator cap is on, it skips clips from creators who already have two slots.
 
@@ -38,6 +38,7 @@ Catalog search also runs in the browser. The live search is an exact phrase filt
 - Each session gets a random 256-bit token. The server stores only its hash, and every query is scoped to it.
 - Event IDs make uploads idempotent. Reusing an ID with a different payload returns a conflict. The browser tracks how many events the API has accepted and resumes from there.
 - Request size, history length, result count, request rate, and stored traces are bounded. Expired sessions are deleted when a new one opens.
+- The API applies the same inventory gate as the browser, and `/api/catalog` returns each clip's availability record with the feed version.
 - The service binds to loopback and allows only the local web origins through CORS. There is no delete route for events, so undo cannot reverse events the API already accepted.
 
 Request and response schemas are in `packages/contracts`. Responses include candidate IDs, removal reasons, the final order, the model version, and per-clip score contributions.

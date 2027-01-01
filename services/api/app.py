@@ -18,7 +18,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from services.recs.demo import CATALOG, GENRES, ITEMS, PERSONAS, rank, simulate
+from services.recs.demo import (
+    CATALOG,
+    GENRES,
+    INVENTORY_FEED,
+    ITEMS,
+    PERSONAS,
+    availability,
+    rank,
+    simulate,
+)
 
 
 @asynccontextmanager
@@ -198,9 +207,11 @@ def health():
 def catalog(genre: str | None = None, cursor: int = Query(0, ge=0, le=10_000), limit: int = Query(6, ge=1, le=50)):
     if genre is not None and genre not in GENRES:
         raise HTTPException(422, "Unknown genre")
-    items = [item for item in CATALOG if genre is None or genre in item["genres"]]
+    items = [{**item, "availability": availability(item["id"])} for item in CATALOG
+             if genre is None or genre in item["genres"]]
     end = cursor + limit
-    return {"items": items[cursor:end], "next_cursor": end if end < len(items) else None}
+    return {"items": items[cursor:end], "next_cursor": end if end < len(items) else None,
+            "inventory_version": INVENTORY_FEED["version"]}
 
 
 @app.get("/api/demo/profiles")

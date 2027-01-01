@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from services.api import app as server
-from services.recs.demo import CATALOG, SEED_EVENTS, rank
+from services.recs.demo import CATALOG, INVENTORY, SEED_EVENTS, rank
 
 
 @pytest.fixture
@@ -75,8 +75,39 @@ def test_catalog_pages_and_frozen_pool_include_every_clip(client):
                            json={"n": 20, "ranking_policy": {"candidate_ids": ids}})
     assert response.status_code == 200
     ranked = response.json()
-    assert ranked["candidate_ids"] == expected
+    available = [clip_id for clip_id in expected if INVENTORY[clip_id]["status"] == "available"]
+    assert ranked["candidate_ids"] == available
     assert len({row["item_id"] for row in ranked["items"]}) == 20
+
+
+def test_unavailable_clips_never_reach_the_queue(client):
+    unavailable = {clip_id for clip_id, record in INVENTORY.items() if record["status"] == "unavailable"}
+    assert len(unavailable) == 12
+    page = client.get("/api/catalog?limit=50").json()
+    assert page["inventory_version"] == "inventory-2027-01-04"
+    assert {row["id"] for row in page["items"] if row["availability"]["status"] == "unavailable"} <= unavailable
+
+    auth = session(client)
+    frozen = sorted(unavailable) + ["blue-hour", "night-shift"]
+    ranked = client.post("/api/recommendations", headers=auth,
+                         json={"n": 6, "ranking_policy": {"candidate_ids": frozen}}).json()
+    assert [row["item_id"] for row in ranked["items"]] == ["blue-hour", "night-shift"]
+    gated = {row["item_id"]: row for row in ranked["removals"] if row["reason"] == "unavailable"}
+    assert set(gated) == unavailable
+    assert gated["open-flame"]["detail"] == "license_expired"
+
+    for model in ["rules", "als"]:
+        result = rank(SEED_EVENTS, server.Policy().model_dump(), 40, model)
+        assert unavailable.isdisjoint(row["item_id"] for row in result["items"])
+
+
+def test_clips_missing_from_the_inventory_feed_fail_closed():
+    partial = {clip_id: record for clip_id, record in INVENTORY.items() if clip_id != "blue-hour"}
+    result = rank([], server.Policy().model_dump(), 6, inventory=partial)
+    assert "blue-hour" not in result["candidate_ids"]
+    assert {"item_id": "blue-hour", "reason": "unavailable", "detail": "no_record"} in result["removals"]
+    ungated = rank([], server.Policy().model_dump(), 6, inventory=None)
+    assert len(ungated["candidate_ids"]) == len(CATALOG)
 
 
 def test_trace_contributions_and_filters():

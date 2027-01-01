@@ -7,6 +7,11 @@ const catalog: { title: string; creator_id: string }[] = JSON.parse(
   readFileSync(new URL("../../../fixtures/catalog.json", import.meta.url), "utf8"),
 );
 
+const inventory: { items: { item_id: string; status: string; reason?: string }[] } = JSON.parse(
+  readFileSync(new URL("../../../fixtures/inventory.json", import.meta.url), "utf8"),
+);
+const unavailable = inventory.items.filter((record) => record.status === "unavailable").map((record) => record.item_id);
+
 async function navigate(page: Page, name: string) {
   const menu = page.getByRole("button", { name: "Open navigation" });
   if (await menu.isVisible()) await menu.click();
@@ -54,8 +59,8 @@ test("lab renders data and exports a reproducible synthetic comparison", async (
   await expect(page.getByRole("button", { name: "After event 1" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "After event 2" }).click();
   const creatorCheck = page.getByRole("region", { name: "Creator Exposure Guardrail" });
-  await expect(creatorCheck.getByRole("row", { name: /Creator concentration/ }).getByRole("cell")).toHaveText(["0.320", "0.200"]);
-  await expect(creatorCheck.getByRole("row", { name: /Simulated relevance/ }).getByRole("cell")).toHaveText(["0.927", "0.927"]);
+  await expect(creatorCheck.getByRole("row", { name: /Creator concentration/ }).getByRole("cell")).toHaveText(["0.340", "0.200"]);
+  await expect(creatorCheck.getByRole("row", { name: /Simulated relevance/ }).getByRole("cell")).toHaveText(["0.927", "0.863"]);
   await creatorCheck.getByText("See clips and creators").press("Enter");
   await expect(creatorCheck.getByRole("listitem")).toHaveCount(20);
   const download = page.waitForEvent("download");
@@ -64,9 +69,42 @@ test("lab renders data and exports a reproducible synthetic comparison", async (
   expect(file.suggestedFilename()).toBe("feedcraft-experiment.json");
   const report = JSON.parse(await readFile(await file.path(), "utf8"));
   expect(report.comparisons).toHaveLength(2);
-  expect(report.creator_exposure.policy.candidate_ids).toHaveLength(catalog.length);
+  expect(report.creator_exposure.policy.candidate_ids).toHaveLength(catalog.length - unavailable.length);
+  expect(report.inventory_gate.gate_on.unavailable_shown).toBe(0);
+  expect(report.inventory_gate.pools).toHaveLength(30);
   expect(report.creator_exposure.concentration_change).toBeLessThan(0);
   expect(typeof report.creator_exposure.ndcg_change).toBe("number");
+});
+
+test("unavailable clips stay out of the queue and cannot be played", async ({ page }, testInfo) => {
+  await page.goto("/feed/");
+  const queue = page.getByRole("region", { name: "Ranked clips" });
+  await expect(queue.getByRole("listitem")).toHaveCount(12);
+  await expect(page.getByText("12 picks from 90 eligible")).toBeVisible();
+  // Open Flame would rank fifth on a cold start without the gate.
+  await expect(queue.getByText("Open Flame")).toHaveCount(0);
+
+  await page.goto("/why/current/");
+  const removals = page.getByRole("listitem").filter({ hasText: "Open Flame" });
+  await expect(removals).toContainText("unavailable: license expired");
+
+  await page.goto("/catalog/");
+  await page.getByLabel("Search clips").fill("open flame");
+  await expect(page.locator(".catalog-card").filter({ hasText: "Open Flame" }).getByText("Unavailable")).toBeVisible();
+  await page.goto("/watch/open-flame/");
+  await expect(page.getByRole("status").filter({ hasText: "Not available to watch" })).toContainText("license expired");
+  await expect(page.getByRole("button", { name: "Play Open Flame" })).toHaveCount(0);
+  await expect(page.locator(".clip-actions")).toHaveCount(0);
+  await expect(page.getByText("This clip is unavailable, so it was removed before ranking.")).toBeVisible();
+
+  await page.goto("/lab/simulator/");
+  const gate = page.getByRole("region", { name: "Inventory Availability Gate" });
+  await expect(gate.getByRole("row", { name: /^Unavailable clips queued/ }).getByRole("cell")).toHaveText(["96", "0"]);
+  await expect(gate.getByRole("row", { name: /Eligible fill rate/ }).getByRole("cell")).toHaveText(["63.0%", "81.0%"]);
+  await gate.getByText("See unavailable clips").click();
+  await expect(gate.getByRole("listitem")).toHaveCount(unavailable.length);
+  if (process.env.FEEDCRAFT_SCREENSHOTS) await gate.screenshot({ path: testInfo.outputPath("inventory-gate.png") });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
 test("search relevance scorecard compares rankers on frozen labels and exports reproducible results", async ({ page }, testInfo) => {

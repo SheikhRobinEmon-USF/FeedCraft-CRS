@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { runCatalogChecks } from "./catalog-checks";
 import { describe, expect, it } from "vitest";
-import { catalog, defaults, genres, rank, seedEvents } from "./rank";
+import { availabilityOf, catalog, defaults, genres, rank, seedEvents } from "./rank";
 import { runCreatorExposureCheck } from "./creator-exposure";
 
 describe("browser ranking", () => {
@@ -73,8 +73,9 @@ describe("browser ranking", () => {
 
   it("promotes target genres across the expanded pool while excluding liked clips from the comparison", () => {
     const checks = runCatalogChecks();
-    expect(checks.filter((check) => check.label.endsWith("preference")).every((check) => check.candidateCount === catalog.length)).toBe(true);
-    expect(checks.filter((check) => check.label.endsWith("feedback")).every((check) => check.candidateCount === catalog.length - 2)).toBe(true);
+    const available = catalog.filter((item) => availabilityOf(item.id).status === "available").length;
+    expect(checks.filter((check) => check.label.endsWith("preference")).every((check) => check.candidateCount === available)).toBe(true);
+    expect(checks.filter((check) => check.label.endsWith("feedback")).every((check) => check.candidateCount === available - 2)).toBe(true);
     for (const check of checks) {
       expect(check.topK).toBe(10);
       expect(check.personalizedMatches).toBeGreaterThan(check.baselineMatches);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Play, Search } from "lucide-react";
 import { useRef, useState } from "react";
 import { GenreLabel, genreGuide } from "./genre-guide";
-import { catalog, genres } from "./rank";
+import { availabilityOf, catalog, genres } from "./rank";
 import { Cover } from "./screening-room";
 import { catalogRecovery, searchCatalog, searchRelatedClips } from "./catalog-search";
 
@@ -74,7 +74,7 @@ export function ClipCatalog() {
           <div className="catalog-poster"><Cover id={clip.id} thumbnail /><span aria-hidden="true"><Play size={16} fill="currentColor" /></span></div>
           <div className="catalog-card-copy">
             <div className="catalog-card-genres">{clip.genres.map((name, index) => <GenreLabel key={name} name={name} secondary={index > 0} />)}</div>
-            <h3>{clip.title}</h3><p>{clip.seconds}s</p>
+            <h3>{clip.title}</h3><p>{clip.seconds}s{availabilityOf(clip.id).status === "unavailable" && <span className="unavailable-tag">Unavailable</span>}</p>
           </div>
         </Link>
       </li>)}

@@ -1,6 +1,7 @@
 import catalog from "../../../fixtures/catalog.json";
 import personas from "../../../fixtures/personas.json";
 import seed from "../../../fixtures/seed_events.json";
+import inventoryFeed from "../../../fixtures/inventory.json";
 
 export { catalog, personas };
 export const genres = [...new Set(catalog.flatMap((item) => item.genres))].sort();
@@ -17,8 +18,21 @@ export type Policy = {
 export type Row = { item_id: string; score: number; rank: number; matches: string[]; sources: string[]; trace: Record<string, number> };
 export type Ranking = {
   items: Row[]; model_version: string; candidate_ids: string[]; cold_start: boolean;
-  removals: { item_id: string; reason: string }[]; request_id?: string; latency_ms?: number;
+  removals: Removal[]; request_id?: string; latency_ms?: number;
 };
+export type Removal = { item_id: string; reason: string; detail?: string };
+export type Availability = { status: "available" | "unavailable"; reason?: string };
+export type Inventory = Record<string, Availability>;
+export const inventory: Inventory = Object.fromEntries(inventoryFeed.items.map(({ item_id, ...record }) => [item_id, record as Availability]));
+export const inventoryVersion = inventoryFeed.version;
+export const unavailableLabels: Record<string, string> = {
+  license_expired: "license expired", region_restricted: "region restricted", withdrawn: "withdrawn by creator", no_record: "no availability record",
+};
+
+// A clip missing from the feed is treated as unavailable, so a stale or partial feed cannot expose it.
+export function availabilityOf(id: string, feed: Inventory = inventory): Availability {
+  return feed[id] ?? { status: "unavailable", reason: "no_record" };
+}
 export const defaults: Policy = { exploration: 0.25, diversity_lambda: 0.22, interests: [], hidden: [],
   intensity: 3, exclude_seen: false, candidate_ids: null };
 export const demoCreatorCap = 2;
@@ -45,7 +59,8 @@ function effectiveSignals(events: Signal[]) {
   }).reverse();
 }
 
-export function rank(events: Signal[], policy: Policy, n = 6): Ranking {
+// `feed` is the availability gate. Passing null ranks without it, which only the gate comparison does.
+export function rank(events: Signal[], policy: Policy, n = 6, feed: Inventory | null = inventory): Ranking {
   const signals = effectiveSignals(events);
   const seen = new Set(signals.filter((event) => ["finish", "skip", "dislike"].includes(event.event_type)).map((event) => event.item_id));
   const affinity = new Map<string, number>();
@@ -61,6 +76,11 @@ export function rank(events: Signal[], policy: Policy, n = 6): Ranking {
   }
   const removals: Ranking["removals"] = [];
   let pending = catalog.flatMap((item) => {
+    const availability = feed ? availabilityOf(item.id, feed) : null;
+    if (availability?.status === "unavailable") {
+      removals.push({ item_id: item.id, reason: "unavailable", detail: availability.reason });
+      return [];
+    }
     const reason = policy.candidate_ids !== null && !policy.candidate_ids.includes(item.id) ? "outside frozen pool"
       : item.genres.some((tag) => policy.hidden.includes(tag)) ? "hidden genre"
       : item.intensity > policy.intensity ? "intensity cap"

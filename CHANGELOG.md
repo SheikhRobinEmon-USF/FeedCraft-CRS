@@ -1,5 +1,11 @@
 # Changelog
 
+## 2027-01-04
+
+- Added an inventory availability gate. A separate feed marks 12 clips unavailable, and both rankers remove them before scoring. Clips without a record are blocked. The catalog labels unavailable clips and their watch pages cannot be played.
+- The Policy Simulator compares 30 frozen candidate pools with the gate off and on. With the gate on, no unavailable clip is queued.
+- The creator exposure check now runs on the 90 available clips, so its recorded numbers changed (concentration with the cap off is 0.340, and the cap now costs 0.064 of proxy relevance).
+
 ## 2026-12-26
 
 - Added undo for the last like, dislike, save, unsave, or skip. Applied feedback is removed and the queue is re-ranked. Undo is disabled while a refresh is in flight.
