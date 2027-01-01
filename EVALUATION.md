@@ -1,71 +1,91 @@
-# MovieLens 100K evaluation
+# Evaluation
 
-Run `make data-small train evaluate demo-export` using Python 3.12 and the pinned dependencies. The pipeline validates the archive digest, sorts events by timestamp, fits fixed-seed models, and produces `artifacts/evaluation.json`. The export copies the aggregate JSON to the web app.
+This document covers four evaluations: the MovieLens baselines, the creator exposure check, the catalog search checks, and the feedback undo tests. Only the MovieLens results come from real user data. The others use the fictional catalog and test how the system responds to known inputs.
 
-## Temporal protocol
+## MovieLens 100K baselines
 
-Global cutoffs are computed at the 70th and 85th percentiles of observed timestamps. All boundary ties stay on the later side. The run contains 69,997 train, 15,003 validation, and 15,000 test ratings. Validation ranks from train history. The fixed models are refitted on train plus validation for test. Selection is made by validation nDCG@10. ALS uses 24 factors, 12 iterations, confidence 1 + 20 for positive observations, regularization 0.2, and seed 42. ItemKNN retains 60 neighbors per item.
+Reproduce with `make data-small train evaluate demo-export` (Python 3.12, pinned dependencies). The results are written to `artifacts/evaluation.json` and copied to [`apps/web/public/demo/evaluation.json`](apps/web/public/demo/evaluation.json).
 
-Each viewer gets one recommendation list at the cutoff. Candidates include every item observed before that cutoff except the viewer’s prior ratings. Ratings of four or five count as positives. Missing ratings are unjudged. The eligible population has prior history and an available, unseen positive in the evaluation window. Positive pairs for unavailable items and viewers with no history are counted separately. Item availability is inferred from the first historical observation, so an already available movie without a rating can be excluded. Popularity breaks model score ties before ascending item ID.
+### Protocol
 
-## Metrics
+- **Split.** Global time cutoffs at the 70th and 85th percentiles of rating timestamps, with ties assigned to the later split. This gives 69,997 train, 15,003 validation, and 15,000 test ratings.
+- **Training.** Validation models are fitted on train. Test models are refitted on train plus validation with the same settings. The model is selected on validation nDCG@10.
+- **Candidates.** Every movie observed before the cutoff, minus the viewer's earlier ratings. Each viewer gets one list of 10.
+- **Relevance.** Held-out ratings of 4 or 5 are positives. Unrated movies are treated as unjudged.
+- **Eligible viewers.** Viewers with prior history and at least one available, unseen positive in the evaluation window. Cold viewers and positives on unavailable movies are counted separately.
+- **Models.** Popularity counts ratings of 4 or more. ItemKNN keeps 60 cosine neighbours per item. Implicit ALS uses 24 factors, 12 iterations, confidence 1 + 20 on positives, regularization 0.2, and seed 42. Score ties break on popularity, then item ID.
 
-- **Recall@10** is retrieved positives divided by eligible positives. **nDCG@10** divides discounted binary gains by the ideal discounted gain for up to ten positives. **MRR@10** is reciprocal rank of the first hit, or zero. **Hit rate** is the share of viewers with at least one hit.
-- **Catalog coverage** uses unique recommended items divided by the cutoff catalog. **Genre diversity** is mean pairwise Jaccard distance of MovieLens genre vectors. **Novelty** is mean smoothed self-information of recommended item popularity in bits. **Head share** is the recommendation share in the top popularity quintile.
-- **Genre recall** is micro-averaged over eligible positive viewer–movie pairs tagged with each genre. Multi-genre pairs appear in each applicable slice.
-- **Activity slices** use fewer than 20 prior ratings for sparse viewers. Head and long-tail recall use the same history-derived popularity quintile. The rater bootstrap reports a 95% percentile interval for mean nDCG, using 1,000 resamples.
-- These metrics reflect an older explicit-rating sample. Filtering and the global cutoff substantially reduce evaluation cohort size. The uncertainty intervals are conditional on the chosen split and weighting. They omit model stability over alternative cutoffs and give no estimate of clip watch time or real engagement.
+### Metrics
 
-See the committed [evaluation JSON](apps/web/public/demo/evaluation.json) for both splits, sample sizes, and all model results.
+- **nDCG@10** uses binary gains, normalized by the ideal ordering of up to 10 positives. **Recall@10** is hits over eligible positives. **MRR@10** is the reciprocal rank of the first hit. **Hit rate** is the share of viewers with at least one hit.
+- **Coverage** is unique recommended items over the catalog at the cutoff. **Genre diversity** is the mean pairwise Jaccard distance between genre vectors. **Novelty** is mean self-information of item popularity, in bits. **Head exposure** is the share of recommendations from the top popularity quintile.
+- **Slices.** Genre recall is micro-averaged over positive pairs. Head and long-tail recall use the same popularity quintiles.
+- **Uncertainty.** 95% percentile intervals for nDCG from 1,000 bootstrap resamples of viewers.
 
-## Seeded creator exposure check
+### Results
 
-The Policy Simulator ranks the same 102 fictional clips twice with the default ranking weights and the same four seeded events. The guardrail caps the second queue at two clips per creator. The fixture assigns the highest-popularity clips (0.73 and above) to one fictional studio to model a concentration scenario. Other clips are distributed across seven fictional studios. The cap operates across one returned queue.
+| Test split | Popularity | ItemKNN | Implicit ALS |
+| --- | ---: | ---: | ---: |
+| nDCG@10 | 0.155 | 0.159 | 0.184 |
+| nDCG 95% interval | 0.110 to 0.207 | 0.106 to 0.220 | 0.133 to 0.240 |
+| Recall@10 | 0.113 | 0.072 | 0.156 |
+| MRR@10 | 0.236 | 0.277 | 0.263 |
+| Catalog coverage | 0.047 | 0.085 | 0.219 |
+| Head exposure | 1.000 | 0.991 | 0.820 |
 
-Each returned slot contributes one exposure. Creator concentration uses the Herfindahl–Hirschman index (HHI), the sum of squared creator shares on a 0–1 scale. For simulated nDCG@10, a clip earns one relevance point per genre it shares with liked or finished seed clips. The ideal ranking comes from the same eligible catalog for both queues. This relevance proxy measures genre alignment in the fixture.
+Popularity led on validation (nDCG@10 0.124, 104 viewers) and is the selected model. ALS scores higher on test (76 viewers), but the intervals overlap heavily.
 
-| Metric | Guardrail off | Guardrail on |
+### Limitations
+
+The filters and the single global cutoff leave a small evaluation cohort. The intervals reflect this split only and do not measure stability across other cutoffs. Explicit ratings from the 1990s say nothing about watch time or engagement with short video.
+
+## Creator exposure check
+
+The Policy Simulator ranks the 102 clips twice from the same four seeded events with the default weights. The second run caps each creator at 2 clips. The fixture gives the most popular clips (popularity 0.73 and above) to one fictional studio to create a concentration problem, and spreads the rest across seven studios.
+
+Concentration is the Herfindahl-Hirschman index (HHI), the sum of squared creator shares across the 10 slots. For the relevance proxy, a clip earns one point per genre it shares with the liked or finished seed clips, and nDCG@10 is computed against the ideal order from the same catalog.
+
+| Metric | Cap off | Cap on |
 | --- | ---: | ---: |
 | Creator concentration (HHI) | 0.320 | 0.200 |
 | Largest creator share | 50% | 20% |
 | Clips shown | 10 | 10 |
-| Simulated relevance (nDCG@10) | 0.927 | 0.927 |
+| Genre relevance proxy (nDCG@10) | 0.927 | 0.927 |
 
-The seeded comparison had a 0.000 change in simulated nDCG@10. **Export experiment JSON** in the Policy Simulator includes both rank orders, creator exposure counts, relevance grades, and policy inputs.
+On this fixture the cap lowers concentration without changing the proxy relevance. **Export experiment JSON** on the page includes both rankings, the exposure counts, and the inputs.
 
-## Catalog zero-result recovery
+## Catalog search
 
-The seeded check covers 20 queries that produce zero exact results with their starting genre. It counts a recovery when an offered search action returns the expected clip from the catalog metadata. Browsing the catalog without the query does not count. The cases cover filter conflicts, vocabulary differences, and one-edit typos. Three additional unmatched queries verify that the catalog offers no unsupported search matches.
+### Zero-result recovery
 
-The current build recovers **20 of 20** seeded queries against a target of **16 of 20**. Related search requires a match for every distinct query token using the original word or a local synonym. It favors title matches over genre and description matches, with clip ID breaking score ties. The seeded result measures fixture coverage. It does not measure how often viewers choose a recovery action or play a clip in a live session. [Seed queries and expected clips](apps/web/src/catalog-search.test.ts)
+20 seeded queries return nothing with their starting genre filter. They cover filter conflicts, vocabulary mismatches, and one-edit typos. A query counts as recovered when one of the offered actions (spelling suggestion, search all genres, related clips) returns the expected clip. All 20 recover, against a target of 16. Three more queries with no matching clip check that recovery offers nothing for them. Related search requires every query word to match, either directly or through a local synonym, and ranks title matches above genre and description matches. See [`catalog-search.test.ts`](apps/web/src/catalog-search.test.ts).
 
-## Catalog search relevance scorecard
+### Relevance scorecard
 
-The Search Relevance view in the Control Room runs the live catalog search and a candidate ranker on the same 30 pinned queries in [`fixtures/search_relevance.json`](fixtures/search_relevance.json): 8 exact titles, 9 topics, 7 ambiguous words, and 6 unmatched queries. The labels were written from clip titles, genres, and descriptions before any ranker was scored against them. Grades run from 0 (a known lexical trap judged not relevant) to 3 (primary target). A unit test checks the label set against a recorded SHA-256 fingerprint, so any label edit requires a new set version.
+[`fixtures/search_relevance.json`](fixtures/search_relevance.json) holds 30 queries: 8 exact titles, 9 topics, 7 ambiguous words, and 6 queries with no relevant clip. Labels were written from clip metadata before either ranker was scored. Grades run from 0 (a known lexical trap, judged not relevant) to 3 (the intended target). A unit test checks the labels against a SHA-256 fingerprint, so any change requires a new set version.
 
-- **Current** is the live catalog search: an exact phrase filter over title, genres, and description that returns matches in catalog order.
-- **Candidate v1** scores each distinct query word by the best field it matches (title 3, genre 2, description 1), requires every word to match, expands the local recovery synonyms, and adds 2 points when the whole query appears in the title. These settings were fixed before the first scoring run. Settings changed in the view after viewing results are labeled exploratory.
+- **Exact phrase** is the live search: a substring match on title, genres, and description, in catalog order.
+- **Fielded candidate** scores each query word by the best field it matches (title 3, genre 2, description 1), requires all words to match, expands synonyms, and adds 2 when the whole query appears in the title. These weights were fixed before the first run. If they are changed on the page, the results are marked exploratory.
 
-A clip graded 2 or higher counts as relevant. **MRR@10** and **top-5 hit rate** use the first relevant clip. **Graded nDCG@10** uses gain 2^grade minus 1 against the ideal order of each query's labels. These three metrics cover the 24 answerable queries. Unmatched queries stay out of them and are scored on whether they return anything. Unlabeled clips earn no gain and are counted separately, as are clips judged not relevant. Both rankers break ties by clip ID.
+A grade of 2 or more counts as relevant. MRR@10 and top-5 hit rate use the first relevant clip. nDCG@10 uses gain 2^grade - 1. These are computed over the 24 answerable queries. The 6 unanswerable queries are scored only on whether they return anything. Unlabelled clips earn no gain and are counted separately.
 
-| Metric | Current | Candidate v1 |
+| Metric | Exact phrase | Fielded candidate |
 | --- | ---: | ---: |
 | MRR@10 | 0.743 | 0.833 |
-| Graded nDCG@10 | 0.741 | 0.772 |
-| Top-5 hit rate | 0.792 (19 of 24) | 0.833 (20 of 24) |
+| nDCG@10 | 0.741 | 0.772 |
+| Top-5 hit rate | 19 of 24 | 20 of 24 |
 | Answerable queries with no results | 5 of 24 | 4 of 24 |
-| Unmatched queries left empty | 6 of 6 | 6 of 6 |
+| Unanswerable queries left empty | 6 of 6 | 6 of 6 |
 | Judged non-relevant clips in top 10 | 4 | 0 |
-| Unjudged clips in top 10 | 0 | 0 |
 
-At the query level, 4 queries improved, 2 regressed, and 24 were unchanged, and 8 queries changed their top-10 order. The candidate removes substring traps such as "ice" matching "rice" and "ridge" matching "bridge", and it finds "pottery" through a synonym. It regresses on "bicycle", where two description matches tie and the clip ID order places a grade 2 clip above the grade 3 clip, and on "lap", where whole-word matching misses "Lamps & Laps". Both rankers return nothing for "bread", "printmaking", "running", and "weaving", which need stemming or broader vocabulary. These results describe this fixed fictional set and are not holdout evidence for settings tuned on it. They do not measure click-through, plays, watch time, or revenue, and they are separate from the MovieLens recommendation metrics.
+4 queries improved, 2 regressed, and 24 were unchanged. The candidate avoids substring traps such as "ice" matching "rice", and finds "pottery" through a synonym. It regresses on "bicycle", where a tie on description matches puts a grade 2 clip above the grade 3 clip, and on "lap", which no longer matches "Laps" as a whole word. Neither ranker handles "bread", "printmaking", "running", or "weaving", which would need stemming or a larger vocabulary.
 
-Unit tests confirm that identical policies produce identical metrics, that moving the only relevant clip down lowers MRR, that unjudged clips and empty answers are reported separately, that returning clips for an unmatched query counts as a regression, and that all 30 query outputs reproduce. [Scorecard tests](apps/web/src/search-relevance.test.ts)
+With 30 queries on a fictional catalog, these numbers are a regression check, not evidence of search quality for real users.
 
-## Recommendation feedback undo
+## Feedback undo
 
-Undo removes the most recent deliberate choice from the tab's event log: a like, dislike, save, removal from saved clips, or skip. Play and finish events are playback telemetry and are never offered. If the choice was part of the snapshot that ranked the visible queue, it also leaves the snapshot and the queue is recomputed by the same browser ranker. If it was still pending, only the log changes, because it had not affected the queue. Repeated undo walks back through earlier choices. With the optional local API, events the API has already accepted are locked, since the API has no delete route.
+Undo removes the last like, dislike, save, unsave, or skip. Play and finish events are not undoable. If the event was in the snapshot behind the visible queue, it is removed from the snapshot too and the queue is re-ranked with the same ranker. If it was still pending, only the log changes.
 
-The unit suite runs 20 deterministic fixtures. They cover each undoable kind on a cold start and after the seeded session, a like that replaced a dislike and the reverse, the three demo profiles' interests and exploration, excluded seen clips, a frozen candidate pool, the creator cap, a hidden genre, the calm intensity cap, and zero exploration and diversity. In every fixture the feedback changes the ranking, and undoing it after a refresh restores the exact previous ranking: order, scores, score traces, candidate IDs, and removals. The same 20 fixtures confirm that undoing pending feedback leaves the ranked snapshot untouched. Further tests cover playback telemetry, several undos in a row, and events locked by the API. A browser test likes and saves a clip, refreshes, undoes both, and confirms the queue returns to its original order, including after a reload. [Undo tests](apps/web/src/feedback-undo.test.ts)
+[`feedback-undo.test.ts`](apps/web/src/feedback-undo.test.ts) runs 20 fixtures. They cover each event type on a cold start and after the seeded session, likes replacing dislikes and the reverse, each persona, excluded seen clips, a frozen pool, the creator cap, a hidden genre, the lowest intensity, and zero exploration and diversity. In each fixture the feedback changes the ranking, and undo after a refresh restores the previous ranking exactly: order, scores, traces, candidates, and removals. Undo of pending feedback leaves the snapshot unchanged. Further tests cover repeated undo and events already accepted by the API. Playwright tests cover undo in the browser, after a reload, and while an API refresh is in flight.
 
-These checks measure correctness on fictional sessions. Preference correction rate and time to recover from accidental feedback have not been measured with real viewers.
+These tests check correctness only. How often real viewers correct feedback, and how quickly, has not been measured.

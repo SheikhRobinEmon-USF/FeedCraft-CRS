@@ -148,7 +148,7 @@ function CatalogChecks() {
     <h2>Catalog responsiveness</h2>
     <p>Each scenario compares two top-10 lists from the same candidate pool. Each feedback scenario excludes its two liked clips from both lists.</p>
     <div className="table-wrap"><table>
-      <caption>Deterministic checks on simulated clips. Counts measure ranking response to a known input.</caption>
+      <caption>Clips of the target genre in each top 10</caption>
       <thead><tr><th scope="col">Scenario</th><th scope="col">Eligible clips</th><th scope="col">Genre</th>
         <th scope="col">Before</th><th scope="col">After</th><th scope="col">Clips replaced</th></tr></thead>
       <tbody>{checks.map((check) => <tr key={check.label}>
@@ -157,7 +157,6 @@ function CatalogChecks() {
         <td>{check.topK - check.sharedClips}</td>
       </tr>)}</tbody>
     </table></div>
-    <p className="micro">Use MovieLens Evaluation to compare measured performance on historical ratings. This catalog check uses fictional clips and simulated feedback.</p>
   </section>;
 }
 
@@ -267,6 +266,6 @@ export function Laboratory({ view, policy }: { view: LabView; policy: Policy }) 
     evaluation: "Inspect the dataset, candidate protocol, and measured results.",
     simulator: "Replay one fictional session and compare two ranking policies.",
     search: "Score catalog search against frozen relevance labels and compare a candidate ranker." };
-  return <><div className="intro"><div><p className="eyebrow accent">CONTROL ROOM</p><h1>{titles[view]}</h1><p>{subtitles[view]}</p></div></div>
+  return <><div className="intro"><div><h1>{titles[view]}</h1><p>{subtitles[view]}</p></div></div>
     {view === "simulator" ? <Simulator policy={policy} /> : view === "search" ? <SearchScorecard /> : <Evaluations view={view} />}</>;
 }

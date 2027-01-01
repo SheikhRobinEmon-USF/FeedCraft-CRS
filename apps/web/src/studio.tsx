@@ -337,7 +337,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
   const allModes = view === "feed" || view === "home" || view === "watch";
   const labView = view === "models" || view === "evaluation" || view === "simulator" || view === "search";
   const reaction = state.events.findLast((event) => event.item_id === heroId && (event.event_type === "like" || event.event_type === "dislike"))?.event_type;
-  const feedIntro = view === "home" ? "Short films, ranked for you. Every reaction changes what comes next." :
+  const feedIntro = view === "home" ? "Short simulated clips, ranked in your browser. React to a few, then refresh to re-rank the queue." :
     view === "watch" ? hero?.description : "Watch, react, and refresh to see what moves in your queue.";
 
   return <MotionConfig reducedMotion="user"><div className="studio">
@@ -346,8 +346,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
     <main id="content" className="content" tabIndex={-1}>
         {allModes && <>
           <div className="intro feed-intro">
-            <div><p className="eyebrow accent"><span className="section-line" />{view === "watch" ? "THE SCREENING ROOM" : "DISCOVERY STUDIO"}</p>
-              <h1>{view === "home" ? <>The <em>discovery</em> feed.</> : view === "watch" ? hero?.title : "For You"}</h1>
+            <div><h1>{view === "home" ? "Discover" : view === "watch" ? hero?.title : "For You"}</h1>
               <p>{feedIntro}</p></div>
             {view !== "watch" && <div className="refresh-box">
               <button className="primary refresh-button" type="button" onClick={refresh} disabled={busy || !ready || feedback === 1}>
@@ -394,7 +393,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
         </>}
         {view === "catalog" && <ClipCatalog />}
         {view === "profile" && <>
-          <div className="intro"><div><p className="eyebrow accent">VIEWER SETTINGS</p><h1>Preferences</h1><p>Set your interests, choose what to hide, and review your session.</p></div>
+          <div className="intro"><div><h1>Preferences</h1><p>Set your interests, choose what to hide, and review your session.</p></div>
             <button type="button" className="primary" disabled={busy || !ready} onClick={() => choose(state.persona)}>Reset demo</button></div>
           <div className="config-grid">
             <section className="panel settings"><h2>Demo profile</h2><div className="button-group">{personas.map((entry) =>
@@ -422,7 +421,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
           </div>
         </>}
         {view === "why" && <>
-          <div className="intro"><div><p className="eyebrow accent">CONTROL ROOM</p><h1>Rank Inspector</h1><p>Follow a clip from the candidate pool to its final score.</p></div></div>
+          <div className="intro"><div><h1>Rank Inspector</h1><p>Follow a clip from the candidate pool to its final score.</p></div></div>
           <div className="config-grid"><Inspector ranking={ranking} row={currentRow} detailed />
             <section className="panel settings"><h2>Ranked results</h2><ol className="trace-list">{ranking.items.map((row) => <li key={row.item_id}>
               <button type="button" aria-pressed={row.item_id === currentRow?.item_id} onClick={() => select(row.item_id)}>#{row.rank} {items[row.item_id].title}</button><code>{row.score.toFixed(3)}</code></li>)}</ol>
@@ -438,7 +437,7 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
             <button type="button" aria-label="Dismiss notification" onClick={() => announce("")}><X size={16} /></button>
           </motion.div>}
         </AnimatePresence>
-        <footer className="foot"><span>FeedCraft</span><span>Fictional viewing sessions · Original simulated media</span></footer>
+        <footer className="foot"><span>FeedCraft</span><span>All clips, creators, and profiles are fictional.</span></footer>
     </main>
   </div></MotionConfig>;
 }
