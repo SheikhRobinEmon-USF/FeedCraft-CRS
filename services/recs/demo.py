@@ -13,8 +13,10 @@ FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 CATALOG = json.loads((FIXTURES / "catalog.json").read_text())
 PERSONAS = json.loads((FIXTURES / "personas.json").read_text())
 SEED_EVENTS = json.loads((FIXTURES / "seed_events.json").read_text())
+INVENTORY_FEED = json.loads((FIXTURES / "inventory.json").read_text())
 ITEMS = {item["id"]: item for item in CATALOG}
 GENRES = sorted({genre for item in CATALOG for genre in item["genres"]})
+INVENTORY = {record["item_id"]: record for record in INVENTORY_FEED["items"]}
 WEIGHTS = {"play": 0.15, "finish": 1, "like": 1.2, "dislike": -1.2, "skip": -0.65,
            "save": 0.8, "unsave": -0.8}
 
@@ -68,7 +70,12 @@ def profile_scores(events, model):
     return dict(zip(ITEMS, scores, strict=True)), "synthetic-als-v1"
 
 
-def rank(events, policy, n=6, model="rules"):
+def availability(item_id, inventory=INVENTORY):
+    """A clip with no feed record is treated as unavailable."""
+    return inventory.get(item_id, {"status": "unavailable", "reason": "no_record"})
+
+
+def rank(events, policy, n=6, model="rules", inventory=INVENTORY):
     signals = effective_signals(events)
     retrieval, version = profile_scores(signals, model)
     seen = {event["item_id"] for event in signals if event["event_type"] in {"finish", "skip", "dislike"}}
@@ -86,6 +93,10 @@ def rank(events, policy, n=6, model="rules"):
     removals = []
     available = []
     for item_id, item in ITEMS.items():
+        record = availability(item_id, inventory) if inventory is not None else None
+        if record is not None and record["status"] == "unavailable":
+            removals.append({"item_id": item_id, "reason": "unavailable", "detail": record.get("reason")})
+            continue
         tags = set(item["genres"])
         if item_id not in pool:
             reason = "outside frozen pool"

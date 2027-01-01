@@ -1,6 +1,6 @@
 # Evaluation
 
-This document covers four evaluations: the MovieLens baselines, the creator exposure check, the catalog search checks, and the feedback undo tests. Only the MovieLens results come from real user data. The others use the fictional catalog and test how the system responds to known inputs.
+This document covers five evaluations: the MovieLens baselines, the creator exposure check, the inventory availability gate, the catalog search checks, and the feedback undo tests. Only the MovieLens results come from real user data. The others use the fictional catalog and test how the system responds to known inputs.
 
 ## MovieLens 100K baselines
 
@@ -41,18 +41,40 @@ The filters and the single global cutoff leave a small evaluation cohort. The in
 
 ## Creator exposure check
 
-The Policy Simulator ranks the 102 clips twice from the same four seeded events with the default weights. The second run caps each creator at 2 clips. The fixture gives the most popular clips (popularity 0.73 and above) to one fictional studio to create a concentration problem, and spreads the rest across seven studios.
+The Policy Simulator ranks the 90 available clips twice from the same four seeded events with the default weights. The second run caps each creator at 2 clips. The fixture gives the most popular clips (popularity 0.73 and above) to one fictional studio to create a concentration problem, and spreads the rest across seven studios.
 
 Concentration is the Herfindahl-Hirschman index (HHI), the sum of squared creator shares across the 10 slots. For the relevance proxy, a clip earns one point per genre it shares with the liked or finished seed clips, and nDCG@10 is computed against the ideal order from the same catalog.
 
 | Metric | Cap off | Cap on |
 | --- | ---: | ---: |
-| Creator concentration (HHI) | 0.320 | 0.200 |
+| Creator concentration (HHI) | 0.340 | 0.200 |
 | Largest creator share | 50% | 20% |
+| Creators shown | 4 | 5 |
 | Clips shown | 10 | 10 |
-| Genre relevance proxy (nDCG@10) | 0.927 | 0.927 |
+| Genre relevance proxy (nDCG@10) | 0.927 | 0.863 |
 
-On this fixture the cap lowers concentration without changing the proxy relevance. **Export experiment JSON** on the page includes both rankings, the exposure counts, and the inputs.
+With the 12 unavailable clips removed, the cap lowers concentration from 0.340 to 0.200 and costs 0.064 of proxy relevance. Before the availability gate, the same check ran on all 102 clips and showed no relevance cost (0.320 to 0.200 at 0.927). With fewer clips to backfill from, the capped queue now has to reach further down the ranking. **Export experiment JSON** on the page includes both rankings, the exposure counts, and the inputs.
+
+## Inventory availability gate
+
+[`fixtures/inventory.json`](fixtures/inventory.json) is a simulated availability feed, kept separate from the catalog metadata. It marks 12 of the 102 clips unavailable: 5 with an expired license, 4 restricted in the viewer's region, and 3 withdrawn by their creator. Both rankers remove unavailable clips before scoring, so they never take a queue slot and never appear in the candidate pool. A clip with no record in the feed is treated as unavailable. A frozen candidate pool cannot bring an unavailable clip back. The catalog still lists these clips with an **Unavailable** label, and their watch pages say why they cannot be played.
+
+On a cold start, the gate removes Open Flame (rank 5) and Streetside Grill (rank 11) from the default 12-clip queue. The next available clips fill their places.
+
+The check ranks 30 frozen candidate pools with the gate off and on, each for a top-10 queue. 20 pools are sampled with a fixed seed and a set number of available and unavailable clips, from 60 clips down to pools with no available clip. 8 are single-genre pools and 2 are the full catalog. The pools rotate through five contexts: cold start, the seeded session, full exploration, the creator cap, and selected interests.
+
+| 30 pools, 300 requested slots | Gate off | Gate on |
+| --- | ---: | ---: |
+| Clips queued | 285 | 243 |
+| Unavailable clips queued | 96 | 0 |
+| Unavailable exposure rate | 33.7% | 0.0% |
+| Eligible fill rate | 63.0% | 81.0% |
+
+Exposure rate is unavailable clips over clips queued. Fill rate is available clips queued over requested slots. Without the gate, 27 of the 30 pools queue at least one unavailable clip. With it, 11 pools have fewer than 10 eligible clips and return a shorter queue instead of padding it, and 2 of those are empty. The pools are weighted toward unavailable clips on purpose, so these rates describe the test set, not a typical feed.
+
+[`inventory-checks.test.ts`](apps/web/src/inventory-checks.test.ts) asserts for every pool that no unavailable clip is queued or kept as a candidate, that the queue is as long as the eligible pool allows when no cap applies, and that every unavailable clip is recorded as a removal. It also checks that the gate changes nothing when a pool has no unavailable clips, and that clips missing from the feed are blocked. [`test_api.py`](tests/test_api.py) checks the same rules for the API with both the rules ranker and ALS. **Export experiment JSON** includes every pool with its queues for both settings.
+
+The feed is static, so this does not cover a clip becoming unavailable after a queue was ranked. A live system would also need to check availability again when the clip is shown.
 
 ## Catalog search
 

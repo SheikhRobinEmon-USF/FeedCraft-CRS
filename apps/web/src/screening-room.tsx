@@ -2,11 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpRight, Bookmark, ChevronLeft, ChevronRight, CirclePlay, Clapperboard, Heart, Layers3, ListVideo, Play, SkipForward, SlidersHorizontal, ThumbsDown, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Bookmark, ChevronLeft, ChevronRight, CirclePlay, CircleSlash, Clapperboard, Heart, Layers3, ListVideo, Play, SkipForward, SlidersHorizontal, ThumbsDown, X } from "lucide-react";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { GenreLabel } from "./genre-guide";
-import { asset, demoCreatorCap, items, type Kind, type Policy, type Ranking } from "./rank";
+import { asset, availabilityOf, demoCreatorCap, items, unavailableLabels, type Kind, type Policy, type Ranking } from "./rank";
 
 export function Cover({ id, priority = false, thumbnail = false }: { id: string; priority?: boolean; thumbnail?: boolean }) {
   const item = items[id];
@@ -51,6 +51,8 @@ export function ScreeningRoom({ heroId, ranking, comparison, playing, watch, sav
   const queue = useRef<HTMLOListElement>(null);
   const gesture = useRef<{ x: number; y: number } | null>(null);
   const hero = heroId ? items[heroId] : undefined;
+  const availability = hero ? availabilityOf(hero.id) : undefined;
+  const blocked = availability?.status === "unavailable";
   const index = ranking.items.findIndex((row) => row.item_id === heroId);
   const first = index <= 0;
   const last = index >= ranking.items.length - 1;
@@ -105,19 +107,21 @@ export function ScreeningRoom({ heroId, ranking, comparison, playing, watch, sav
                   <div className="film-meta">{hero.genres.map((name, index) => <GenreLabel key={name} name={name} secondary={index > 0} />)}<span>0:{hero.seconds.toString().padStart(2, "0")}</span></div>
                   <h2>{hero.title}</h2>
                   <p>{hero.description}</p>
-                  <button className="watch-button" type="button" aria-label={`Play ${hero.title}`} onClick={() => onPlay(true)}><Play size={16} fill="currentColor" /> Watch clip</button>
+                  {blocked ? <p className="unavailable-note" role="status"><CircleSlash size={15} aria-hidden="true" />
+                    Not available to watch: {unavailableLabels[availability.reason ?? "no_record"]}. It is excluded from recommendations.</p>
+                    : <button className="watch-button" type="button" aria-label={`Play ${hero.title}`} onClick={() => onPlay(true)}><Play size={16} fill="currentColor" /> Watch clip</button>}
                 </div>
               </>}
             </motion.article>
           </AnimatePresence>
         </div>
         <div className="screen-toolbar">
-          <div className="clip-actions" aria-label="Clip feedback">
+          {!blocked && <div className="clip-actions" aria-label="Clip feedback">
             <button type="button" aria-label="♡ Like" aria-pressed={reaction === "like"} onClick={() => onEvent(hero.id, "like")}><Heart size={17} /><span>Like</span></button>
             <button type="button" aria-label="Dislike" aria-pressed={reaction === "dislike"} onClick={() => onEvent(hero.id, "dislike")}><ThumbsDown size={16} /><span>Dislike</span></button>
             <button type="button" aria-label="Skip" onClick={() => onSkip(hero.id)}><SkipForward size={17} /><span>Skip</span></button>
             <button type="button" aria-label={saved ? "Saved" : "Save"} aria-pressed={saved} onClick={() => onEvent(hero.id, saved ? "unsave" : "save")}><Bookmark size={16} /><span>{saved ? "Saved" : "Save"}</span></button>
-          </div>
+          </div>}
           <div className="clip-navigation">
             <Link className="clip-details" href={watch ? "/feed/" : `/watch/${hero.id}/`}>{watch ? "Back to feed" : "Clip details"} <ArrowUpRight size={13} /></Link>
             <button className="icon-button" type="button" aria-label="Previous clip" disabled={first} onClick={() => onMove(-1)}><ChevronLeft size={18} /></button>

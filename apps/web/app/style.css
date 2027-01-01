@@ -287,6 +287,8 @@ tbody tr:hover { background: #29211b; }
 .catalog-card-copy { display: grid; gap: 5px; padding: 10px; }
 .catalog-card-copy h3 { font-size: 1.04rem; font-weight: 850; }
 .catalog-card-copy p { color: var(--muted); font-size: .78rem; }
+.unavailable-tag { margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--text); font-size: .7rem; }
+.unavailable-note { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 9px 12px; border-radius: 8px; background: rgb(20 14 11 / 82%); color: #fff7ec; font-size: .86rem; }
 .catalog-more { display: flex; justify-content: center; margin-top: 17px; }
 @media (max-width: 960px) { .catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lineup-list { max-height: 232px; } }
 @media (max-width: 600px) { .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lineup-foot { flex-wrap: wrap; } }

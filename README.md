@@ -10,6 +10,7 @@ The 102 clips, their creators, and the viewer profiles are fictional. See [Data 
 
 - **Feed and queue.** Like, dislike, skip, or save clips, then refresh to re-rank. The browser ranker scores each clip from selected interests, genre affinity from feedback, popularity, and an exploration bonus, and applies a greedy genre diversity penalty.
 - **Rank Inspector.** Shows the additive score breakdown for any clip in the queue, including the candidate pool and filter removals.
+- **Availability gate.** Clips marked unavailable in a separate inventory feed (expired license, region restriction, or withdrawn) are removed before ranking, in both the browser and the API. The Policy Simulator measures unavailable-clip exposure and fill rate across 30 frozen candidate pools.
 - **Feed controls.** Exploration slider, a frozen candidate pool for before/after comparisons, a 2-clips-per-creator cap, hidden genres, and an intensity limit.
 - **Undo.** Reverses the last like, dislike, save, unsave, or skip. If the choice had already shaped the queue, the queue is re-ranked without it.
 - **Catalog search.** Genre filters, spelling suggestions, and synonym-based related search when a query returns nothing.
@@ -87,6 +88,7 @@ The `Deploy browser demo` workflow publishes the static export to GitHub Pages. 
 
 ## Limitations
 
+- The inventory feed is a static fixture. Availability is checked when the queue is ranked, not again when a clip is shown.
 - The demo catalog is small and synthetic. Results on it show how the ranker responds to a given input, not how real viewers would behave.
 - MovieLens 100K is an old explicit-rating dataset. Offline nDCG says nothing about watch time or retention.
 - The API is designed for a single local user. A hosted multi-user version would need authentication, managed storage, and distributed rate limiting.

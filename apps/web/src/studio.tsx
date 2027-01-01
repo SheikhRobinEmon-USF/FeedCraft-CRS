@@ -6,7 +6,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { catalog, defaults, genres, items, personas, rank, type Event, type Kind, type Policy, type Ranking, type Row } from "./rank";
+import { catalog, defaults, genres, items, personas, rank, availabilityOf, unavailableLabels, type Event, type Kind, type Policy, type Ranking, type Row } from "./rank";
 import { ClipCatalog } from "./clip-catalog";
 import { PolicyControls, ScreeningRoom } from "./screening-room";
 import type { LabView } from "./laboratory";
@@ -64,7 +64,7 @@ async function api<T>(path: string, body: unknown, signal: AbortSignal, token?: 
   return response.json() as Promise<T>;
 }
 
-function Inspector({ row, ranking, detailed = false }: { row?: Row; ranking: Ranking; detailed?: boolean }) {
+function Inspector({ row, ranking, detailed = false, empty = "No ranked clips match your selection." }: { row?: Row; ranking: Ranking; detailed?: boolean; empty?: string }) {
   return <aside className={detailed ? "panel inspector full-inspector" : "panel inspector"} aria-label="Rank inspector">
     <div className="panel-title"><Radar size={18} aria-hidden="true" /><h2>Rank Inspector</h2>{!detailed && <Link href="/why/current/" className="icon-link" aria-label="Open full rank inspector">Inspect <ArrowUpRight size={14} /></Link>}</div>
     <div className="inspector-body">
@@ -81,15 +81,15 @@ function Inspector({ row, ranking, detailed = false }: { row?: Row; ranking: Ran
             <div className="track" aria-hidden="true"><motion.i className={value < 0 ? "negative" : ""} initial={false} animate={{ width: `${Math.min(100, Math.abs(value) * 100)}%` }} transition={{ duration: 0.32 }} /></div>
           </div>)}
         </div>
-      </> : <p className="muted">No ranked clips match your selection.</p>}
+      </> : <p className="muted">{empty}</p>}
       <div className="trace-footer"><span>Candidate pool</span><b>{ranking.candidate_ids.length} clips</b></div>
       <div className="trace-footer"><span>Ranker</span><code>{ranking.model_version}</code></div>
       {detailed && <>
         <div className="trace-footer"><span>Trace</span><code>{ranking.request_id || "Browser computation"}</code></div>
         {ranking.latency_ms !== undefined && <div className="trace-footer"><span>Server compute and queue</span><code>{ranking.latency_ms.toFixed(1)} ms</code></div>}
-        <h3 className="section-small">Filter removals</h3>
-        {ranking.removals.length ? <ul className="trace-list">{ranking.removals.map(({ item_id, reason }) =>
-          <li key={item_id}>{items[item_id].title}<span>{reason}</span></li>)}</ul> : <p className="muted">All clips passed the active filters.</p>}
+        <h3 className="section-small">Removed before ranking</h3>
+        {ranking.removals.length ? <ul className="trace-list">{ranking.removals.map(({ item_id, reason, detail }) =>
+          <li key={item_id}>{items[item_id].title}<span>{detail ? `${reason}: ${unavailableLabels[detail] ?? detail}` : reason}</span></li>)}</ul> : <p className="muted">All clips passed the active filters.</p>}
       </>}
     </div>
   </aside>;
@@ -377,7 +377,8 @@ export default function Studio({ view, item, freshStart = false }: { view: View;
                 </div></div>
               </section>
             </div>
-            <Inspector ranking={ranking} row={view === "watch" ? ranking.items.find((row) => row.item_id === heroId) : currentRow} />
+            <Inspector ranking={ranking} row={view === "watch" ? ranking.items.find((row) => row.item_id === heroId) : currentRow}
+              empty={view === "watch" && heroId ? availabilityOf(heroId).status === "unavailable" ? "This clip is unavailable, so it was removed before ranking." : `This clip is not in your current top ${ranking.items.length}.` : undefined} />
             <section className="panel persona-panel" aria-label="Launch demo profile">
               <div className="panel-title"><Compass size={17} /><h2>Demo profiles</h2></div>
               <div className="persona-strip">

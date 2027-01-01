@@ -12,6 +12,7 @@ import { runCatalogChecks } from "./catalog-checks";
 import { runCreatorExposureCheck } from "./creator-exposure";
 import { modelTitles, type Model, type Report } from "./model-summary";
 import { SearchScorecard } from "./search-scorecard";
+import { InventoryGate, inventoryGateExport } from "./inventory-gate";
 
 registerCharts([BarChart, AriaComponent, GridComponent, TooltipComponent, SVGRenderer]);
 
@@ -147,7 +148,7 @@ function CatalogChecks() {
   return <section className="panel settings">
     <h2>Catalog responsiveness</h2>
     <p>Each scenario compares two top-10 lists from the same candidate pool. Each feedback scenario excludes its two liked clips from both lists.</p>
-    <div className="table-wrap"><table>
+    <div className="table-wrap" tabIndex={0} role="region" aria-label="Catalog responsiveness results"><table>
       <caption>Clips of the target genre in each top 10</caption>
       <thead><tr><th scope="col">Scenario</th><th scope="col">Eligible clips</th><th scope="col">Genre</th>
         <th scope="col">Before</th><th scope="col">After</th><th scope="col">Clips replaced</th></tr></thead>
@@ -170,7 +171,7 @@ function CreatorExposure() {
     <h2 id="creator-exposure-title">Creator Exposure Guardrail</h2>
     <p>The seeded comparison ranks the same {policy.candidate_ids.length} clips from the same session history.
       Only the guardrail changes, limiting the second queue to {policy.creator_cap} clips per fictional creator.</p>
-    <div className="table-wrap"><table>
+    <div className="table-wrap" tabIndex={0} role="region" aria-label="Creator exposure results"><table>
       <caption>Seeded top-{top_k} results</caption>
       <thead><tr><th scope="col">Metric</th><th scope="col">Guardrail off</th><th scope="col">Guardrail on</th></tr></thead>
       <tbody>
@@ -220,7 +221,7 @@ function Simulator({ policy }: { policy: Policy }) {
   function exportCard() {
     const blob = new Blob([JSON.stringify({ source: "fictional session replay", top_k: 4, events,
       policies: [{ ...replayPolicy, exploration: 0 }, { ...replayPolicy, exploration, candidate_ids: low.candidate_ids }],
-      comparisons, creator_exposure: creatorExposure }, null, 2)], { type: "application/json" });
+      comparisons, creator_exposure: creatorExposure, inventory_gate: inventoryGateExport() }, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -255,7 +256,8 @@ function Simulator({ policy }: { policy: Policy }) {
         <div key={key}><dt>{label}</dt><dd>{Math.round(metrics[key as keyof typeof labels] * 100)}%</dd></div>)}</dl>
     </section>)}</div>
     <CreatorExposure />
-    <section className="panel settings"><h2>Experiment card</h2><p>Interest match measures overlap with genres from liked or finished clips. Novelty uses preset fictional popularity. The export includes both the exploration replay and the seeded creator exposure comparison.</p>
+    <InventoryGate />
+    <section className="panel settings"><h2>Experiment card</h2><p>Interest match measures overlap with genres from liked or finished clips. Novelty uses preset fictional popularity. The export includes the exploration replay, the creator exposure comparison, and the availability gate results for every pool.</p>
       <button type="button" className="primary" onClick={exportCard}><Download size={16} /> Export experiment JSON</button></section>
   </div>;
 }
